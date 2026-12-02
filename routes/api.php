@@ -30,13 +30,13 @@ Route::get('/joined', [DashboardController::class, 'joined']);
 
 // Resource CRUD API (GET publik, mutasi dilindungi auth & role admin/manager)
 Route::get('/{resource}', [ResourceController::class, 'index'])
-    ->where('resource', 'data_sawah|wilayah|infrastruktur|kandidat_lokasi|status_lahan|pemilik|kabupaten_kota');
+    ->where('resource', 'data_sawah|wilayah|infrastruktur|kandidat_lokasi|status_lahan|pemilik|kabupaten_kota|jenis_pengairan');
 
 Route::middleware(['auth', 'role:admin,manager'])->group(function (): void {
     Route::post('/{resource}', [ResourceController::class, 'store'])
-        ->where('resource', 'data_sawah|wilayah|infrastruktur|kandidat_lokasi|status_lahan|pemilik|kabupaten_kota');
+        ->where('resource', 'data_sawah|wilayah|infrastruktur|kandidat_lokasi|status_lahan|pemilik|kabupaten_kota|jenis_pengairan');
     Route::put('/{resource}', [ResourceController::class, 'update'])
-        ->where('resource', 'data_sawah|wilayah|infrastruktur|kandidat_lokasi|status_lahan|pemilik|kabupaten_kota');
+        ->where('resource', 'data_sawah|wilayah|infrastruktur|kandidat_lokasi|status_lahan|pemilik|kabupaten_kota|jenis_pengairan');
     Route::delete('/{resource}', [ResourceController::class, 'destroy'])
-        ->where('resource', 'data_sawah|wilayah|infrastruktur|kandidat_lokasi|status_lahan|pemilik|kabupaten_kota');
+        ->where('resource', 'data_sawah|wilayah|infrastruktur|kandidat_lokasi|status_lahan|pemilik|kabupaten_kota|jenis_pengairan');
 });

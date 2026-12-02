@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\DataSawah;
 use App\Models\Infrastruktur;
+use App\Models\JenisPengairan;
 use App\Models\KabupatenKota;
 use App\Models\KandidatLokasi;
 use App\Models\Pemilik;
@@ -49,6 +50,10 @@ class ResourceController extends Controller
         'kabupaten_kota' => [
             'model' => KabupatenKota::class,
             'search' => ['id', 'nama', 'jenis'],
+        ],
+        'jenis_pengairan' => [
+            'model' => JenisPengairan::class,
+            'search' => ['id', 'nama', 'deskripsi'],
         ],
     ];
 

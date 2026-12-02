@@ -19,8 +19,13 @@ export function getSessionId() {
 
 export function getAuthHeaders() {
   const headers = {
-    "Content-Type": "application/json"
+    "Content-Type": "application/json",
+    "Accept": "application/json"
   };
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content");
+  if (csrfToken) {
+    headers["X-CSRF-TOKEN"] = csrfToken;
+  }
   const sessionId = getSessionId();
   if (sessionId) {
     headers["X-Sesion-ID"] = sessionId;

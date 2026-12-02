@@ -6,10 +6,126 @@ import {
 } from "./store.js";
 import { initNavbarAuth } from "./auth.js";
 
+let metricsVisible = false;
+const metricAnimationFrames = new WeakMap();
+const CATALOG_PAGE_SIZE = 7;
+let catalogCurrentPage = 1;
+let currentCatalogList = [];
+
+function formatMetricNumber(value, decimals) {
+  if (decimals > 0) {
+    return value.toLocaleString("en-US", {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals
+    });
+  }
+  return Math.round(value).toLocaleString("en-US");
+}
+
+function animateMetricElement(el, targetValue, decimals, suffix, fromZero = false) {
+  if (!el) return;
+
+  el.dataset.target = String(targetValue);
+  el.dataset.decimals = String(decimals);
+  el.dataset.suffix = suffix;
+
+  if (!metricsVisible) {
+    return;
+  }
+
+  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reducedMotion) {
+    el.textContent = `${formatMetricNumber(targetValue, decimals)}${suffix}`;
+    return;
+  }
+
+  const prevFrame = metricAnimationFrames.get(el);
+  if (prevFrame) cancelAnimationFrame(prevFrame);
+
+  const currentShown = fromZero ? 0 : (parseFloat(el.dataset.currentValue || "0") || 0);
+  const startValue = currentShown;
+  const delta = targetValue - startValue;
+
+  if (Math.abs(delta) < 0.0001) {
+    el.dataset.currentValue = String(targetValue);
+    el.textContent = `${formatMetricNumber(targetValue, decimals)}${suffix}`;
+    return;
+  }
+
+  const duration = 1100;
+  const startTime = performance.now();
+
+  const step = (now) => {
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const current = startValue + delta * eased;
+
+    el.dataset.currentValue = String(current);
+    el.textContent = `${formatMetricNumber(current, decimals)}${suffix}`;
+
+    if (progress < 1) {
+      const frameId = requestAnimationFrame(step);
+      metricAnimationFrames.set(el, frameId);
+    } else {
+      el.dataset.currentValue = String(targetValue);
+      el.textContent = `${formatMetricNumber(targetValue, decimals)}${suffix}`;
+      metricAnimationFrames.delete(el);
+    }
+  };
+
+  const frameId = requestAnimationFrame(step);
+  metricAnimationFrames.set(el, frameId);
+}
+
+function initMetricsCounterObserver() {
+  const section = document.querySelector(".metrics-section");
+  const metricIds = [
+    "metric-total-luas",
+    "metric-total-petak",
+    "metric-lp2b",
+    "metric-layak-dc",
+    "metric-dipertimbangkan"
+  ];
+
+  const triggerAllFromZero = () => {
+    if (metricsVisible) return;
+    metricsVisible = true;
+    metricIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const target = parseFloat(el.dataset.target || "");
+      if (Number.isNaN(target)) return;
+      const decimals = parseInt(el.dataset.decimals || "0", 10);
+      const suffix = el.dataset.suffix || "";
+      animateMetricElement(el, target, decimals, suffix, true);
+    });
+  };
+
+  if (!section || typeof IntersectionObserver === "undefined") {
+    triggerAllFromZero();
+    return;
+  }
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          triggerAllFromZero();
+          observer.disconnect();
+        }
+      });
+    },
+    { threshold: 0.2 }
+  );
+
+  observer.observe(section);
+}
+
 // Render Metrik Ringkasan
 function renderMetrics(data) {
   const totalPetak = data.length;
-  const totalLuasHa = data.reduce((acc, curr) => acc + (Number(curr.luas_hektar) || 0), 0).toFixed(1);
+  const totalLuasHa = data.reduce((acc, curr) => acc + (Number(curr.luas_hektar) || 0), 0);
 
   const totalLP2B = data.filter((d) => d.statusData && d.statusData.kategori === "LP2B").length;
   const totalLayakDC = data.filter(
@@ -19,17 +135,11 @@ function renderMetrics(data) {
     (d) => d.kandidatData && d.kandidatData.status_penilaian === "Dipertimbangkan"
   ).length;
 
-  const totalLuasEl = document.getElementById("metric-total-luas");
-  const totalPetakEl = document.getElementById("metric-total-petak");
-  const lp2bEl = document.getElementById("metric-lp2b");
-  const layakEl = document.getElementById("metric-layak-dc");
-  const dipertimbangkanEl = document.getElementById("metric-dipertimbangkan");
-
-  if (totalLuasEl) totalLuasEl.textContent = `${totalLuasHa} Ha`;
-  if (totalPetakEl) totalPetakEl.textContent = `${totalPetak} Petak Sawah`;
-  if (lp2bEl) lp2bEl.textContent = `${totalLP2B} Petak`;
-  if (layakEl) layakEl.textContent = `${totalLayakDC} Petak`;
-  if (dipertimbangkanEl) dipertimbangkanEl.textContent = `${totalDipertimbangkan} Petak`;
+  animateMetricElement(document.getElementById("metric-total-luas"), totalLuasHa, 2, " Ha");
+  animateMetricElement(document.getElementById("metric-total-petak"), totalPetak, 0, " Petak Sawah");
+  animateMetricElement(document.getElementById("metric-lp2b"), totalLP2B, 0, " Petak");
+  animateMetricElement(document.getElementById("metric-layak-dc"), totalLayakDC, 0, " Petak");
+  animateMetricElement(document.getElementById("metric-dipertimbangkan"), totalDipertimbangkan, 0, " Petak");
 }
 
 // Render Opsi Filter Wilayah di Dashboard dari data server / cache
@@ -56,6 +166,41 @@ async function populateWilayahFilter() {
   });
 }
 
+function renderCatalogPagination(totalItems, totalPages) {
+  const container = document.getElementById("catalog-pagination");
+  const infoEl = document.getElementById("catalog-page-info");
+  if (infoEl) {
+    infoEl.textContent = totalItems > 0 ? `Halaman ${catalogCurrentPage} dari ${totalPages}` : "";
+  }
+  if (!container) return;
+
+  container.innerHTML = "";
+  if (totalItems === 0 || totalPages <= 1) return;
+
+  const createBtn = (label, page, disabled = false, active = false) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `admin-page-btn${active ? " active" : ""}`;
+    btn.textContent = label;
+    btn.disabled = disabled;
+    if (!disabled && !active) {
+      btn.addEventListener("click", () => {
+        catalogCurrentPage = page;
+        renderTable(currentCatalogList);
+      });
+    }
+    return btn;
+  };
+
+  container.appendChild(createBtn("‹", catalogCurrentPage - 1, catalogCurrentPage <= 1));
+
+  for (let p = 1; p <= totalPages; p += 1) {
+    container.appendChild(createBtn(String(p), p, false, p === catalogCurrentPage));
+  }
+
+  container.appendChild(createBtn("›", catalogCurrentPage + 1, catalogCurrentPage >= totalPages));
+}
+
 // Render Baris Tabel & Grid Kartu
 function renderTable(data) {
   const tbody = document.getElementById("table-body");
@@ -64,11 +209,20 @@ function renderTable(data) {
 
   if (!tbody || !countLabel || !gridContainer) return;
 
+  currentCatalogList = data;
+  const totalItems = data.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / CATALOG_PAGE_SIZE));
+  if (catalogCurrentPage > totalPages) catalogCurrentPage = totalPages;
+  if (catalogCurrentPage < 1) catalogCurrentPage = 1;
+
+  const startIdx = (catalogCurrentPage - 1) * CATALOG_PAGE_SIZE;
+  const pageItems = data.slice(startIdx, startIdx + CATALOG_PAGE_SIZE);
+
   tbody.innerHTML = "";
   gridContainer.innerHTML = "";
-  countLabel.textContent = `Menampilkan ${data.length} petak sawah`;
 
-  if (data.length === 0) {
+  if (totalItems === 0) {
+    countLabel.textContent = "Menampilkan 0 petak sawah";
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td colspan="7" class="table-empty">
@@ -81,10 +235,14 @@ function renderTable(data) {
     emptyGrid.className = "grid-empty-state";
     emptyGrid.textContent = "Tidak ada data sawah yang sesuai dengan kriteria penyaringan.";
     gridContainer.appendChild(emptyGrid);
+    renderCatalogPagination(0, 1);
     return;
   }
 
-  data.forEach((item) => {
+  const endIdx = Math.min(startIdx + pageItems.length, totalItems);
+  countLabel.textContent = `Menampilkan ${startIdx + 1}–${endIdx} dari ${totalItems} petak sawah`;
+
+  pageItems.forEach((item) => {
     // Tentukan badge status hukum
     let legalBadgeClass = "badge-neutral";
     const statusKategori = item.statusData?.kategori || "Bukan LP2B";
@@ -213,6 +371,8 @@ function renderTable(data) {
       }
     });
   });
+
+  renderCatalogPagination(totalItems, totalPages);
 }
 
 // Instance Leaflet Map untuk Modal Detail
@@ -447,6 +607,7 @@ function filterData() {
     return true;
   });
 
+  catalogCurrentPage = 1;
   renderTable(filtered);
 }
 
@@ -661,6 +822,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   initNavActiveTracker();
   initDetailModal();
   initViewToggle();
+  initMetricsCounterObserver();
 
   // 1. Tampilkan data awal (cache/default) secara instan
   const initialJoined = getJoinedData();
@@ -696,6 +858,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (filterWilayah) filterWilayah.value = "";
       if (filterHukum) filterHukum.value = "";
       if (filterDC) filterDC.value = "";
+      catalogCurrentPage = 1;
       renderTable(getJoinedData());
     });
   }

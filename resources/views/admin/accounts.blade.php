@@ -29,13 +29,13 @@
         </div>
       @endif
 
-      <div class="admin-grid" style="display: grid; gap: 24px;">
+      <div class="admin-grid accounts-grid" style="display: grid; gap: 24px;">
         <section class="admin-card">
           <div class="admin-card-header">
             <h2>Buat Akun Baru</h2>
           </div>
 
-          <form action="{{ route('account_manager.store') }}" method="POST" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 16px;">
+          <form action="{{ route('account_manager.store') }}" method="POST" class="account-create-form">
             @csrf
             <div class="form-group">
               <label for="username">Username <span class="required">*</span></label>
@@ -80,8 +80,8 @@
             <h2>Daftar Akun ({{ $users->count() }})</h2>
           </div>
 
-          <div class="table-responsive" style="margin-top: 16px;">
-            <table class="data-table">
+          <div class="table-responsive accounts-table-wrapper" style="margin-top: 16px;">
+            <table class="data-table accounts-table">
               <thead>
                 <tr>
                   <th>Username</th>
@@ -94,13 +94,13 @@
               <tbody>
                 @foreach($users as $u)
                   <tr>
-                    <td><strong>{{ $u->username }}</strong></td>
-                    <td>{{ $u->display_name ?? $u->name }}</td>
-                    <td>{{ $u->email }}</td>
-                    <td>{{ implode(', ', $u->roles ?? []) ?: '-' }}</td>
-                    <td>
+                    <td data-label="Username"><strong>{{ $u->username }}</strong></td>
+                    <td data-label="Nama Tampilan">{{ $u->display_name ?? $u->name }}</td>
+                    <td data-label="Email">{{ $u->email ?: '-' }}</td>
+                    <td data-label="Peran">{{ implode(', ', $u->roles ?? []) ?: '-' }}</td>
+                    <td data-label="Aksi">
                       @if(auth()->id() !== $u->id)
-                        <form action="{{ route('account_manager.destroy', $u) }}" method="POST" onsubmit="return confirm('Hapus akun {{ $u->username }}?');">
+                        <form action="{{ route('account_manager.destroy', $u) }}" method="POST" class="delete-account-form" data-username="{{ $u->username }}">
                           @csrf
                           @method('DELETE')
                           <button type="submit" class="btn-pill-small btn-pill-danger">Hapus</button>
@@ -119,3 +119,27 @@
     </div>
   </main>
 @endsection
+
+@push('scripts')
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.delete-account-form').forEach((form) => {
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const username = form.dataset.username || '';
+          const escaped = username.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+          const ok = await window.sibataConfirm('', {
+            title: 'Hapus Akun Pengguna?',
+            htmlMessage: `Akun <span class="confirm-username-pill">${escaped}</span> akan dihapus secara permanen dan tidak dapat dipulihkan.`,
+            confirmText: 'Ya, Hapus',
+            cancelText: 'Batal',
+            variant: 'danger'
+          });
+          if (ok) {
+            form.submit();
+          }
+        });
+      });
+    });
+  </script>
+@endpush

@@ -196,9 +196,10 @@ function initMobileToggle() {
   const toggle = document.getElementById("btn-mobile-menu");
   const nav = document.getElementById("main-nav-menu");
 
-  if (!toggle || !nav || mobileToggleReady) return;
+  if (!toggle || !nav || mobileToggleReady || toggle.dataset.mobileToggleReady === "true") return;
 
   mobileToggleReady = true;
+  toggle.dataset.mobileToggleReady = "true";
 
   toggle.addEventListener("click", () => {
     const isOpen = nav.classList.toggle("open");
