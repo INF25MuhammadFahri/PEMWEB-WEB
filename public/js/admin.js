@@ -20,12 +20,9 @@ import {
   postServerJenisPengairan,
   putServerJenisPengairan,
   deleteServerJenisPengairan,
-  postServerKandidatLokasi
+  postServerKandidatLokasi,
+  putServerKandidatLokasi
 } from "./store.js";
-import { protectAdminPage, initNavbarAuth, isLoggedIn } from "./auth.js";
-
-// Lindungi akses halaman admin sejak awal skrip dieksekusi
-protectAdminPage();
 
 // State Master Data Cache untuk Form & Dropdown
 let cachedPemilik = [];
@@ -33,6 +30,10 @@ let cachedWilayah = [];
 let cachedStatus = [];
 let cachedJenisPengairan = [];
 let currentAdminSawahList = [];
+let currentFilteredSawahList = [];
+const selectedSawahIds = new Set();
+let adminCurrentPage = 1;
+const ADMIN_PAGE_SIZE = 7;
 let batchRowCounter = 0;
 
 // ==========================================================================
@@ -76,8 +77,20 @@ async function loadMasterDropdowns() {
   // Populate kabupaten dropdown di CRUD wilayah form
   const kabSelect = document.getElementById("crud-wilayah-kabupaten");
   if (kabSelect) {
+    let kabList = kabupatenKota;
+    try {
+      const kabRes = await fetch("/api/kabupaten_kota");
+      if (kabRes.ok) {
+        const kabJson = await kabRes.json();
+        if (kabJson && Array.isArray(kabJson.data) && kabJson.data.length > 0) {
+          kabList = kabJson.data;
+        }
+      }
+    } catch {
+      // Gunakan fallback mockData kabupatenKota
+    }
     kabSelect.innerHTML = '<option value="">-- Pilih Kabupaten/Kota --</option>';
-    kabupatenKota.forEach((kab) => {
+    kabList.forEach((kab) => {
       const opt = document.createElement("option");
       opt.value = kab.id;
       opt.textContent = kab.nama;
@@ -214,18 +227,18 @@ function initSingleSawahForm() {
       const serverRes = await postServerDataSawah(payloadSawah);
 
       if (serverRes.status === 401) {
-        alert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
-        window.location.replace("login.html?redirect=admin.html");
+        window.sibataAlert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
+        window.location.replace("/login");
         return;
       }
 
       if (serverRes.status === 409) {
-        alert(`Gagal: Nomor persil "${persil}" atau ID mengalami konflik di basis data.`);
+        window.sibataAlert(`Gagal: Nomor persil "${persil}" atau ID mengalami konflik di basis data.`);
         return;
       }
 
       if (serverRes.is_err && serverRes.status !== 201) {
-        alert(`Gagal menyimpan data: ${serverRes.status || "Kesalahan server"}`);
+        window.sibataAlert(`Gagal menyimpan data: ${serverRes.status || "Kesalahan server"}`);
         return;
       }
 
@@ -233,11 +246,11 @@ function initSingleSawahForm() {
       await evaluateAndSaveCandidate(persil, luas, statusHukumId);
 
       form.reset();
-      alert(`Berhasil menyimpan petak sawah "${persil}" ke basis data MySQL!`);
+      window.sibataAlert(`Berhasil menyimpan petak sawah "${persil}" ke basis data MySQL!`);
       await loadAndRenderAdminTable();
     } catch (err) {
       console.error("Gagal submit sawah:", err);
-      alert("Terjadi kesalahan koneksi saat mengirim data ke server.");
+      window.sibataAlert("Terjadi kesalahan koneksi saat mengirim data ke server.");
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false;
@@ -382,7 +395,7 @@ function initBatchGrid() {
       const rows = tbody.querySelectorAll("tr");
 
       if (rows.length === 0) {
-        alert("Tidak ada baris data untuk disimpan. Klik '+ Tambah Baris' terlebih dahulu.");
+        window.sibataAlert("Tidak ada baris data untuk disimpan. Klik '+ Tambah Baris' terlebih dahulu.");
         return;
       }
 
@@ -401,12 +414,12 @@ function initBatchGrid() {
         const lng = parseFloat(row.querySelector(".batch-lng").value);
 
         if (!persil || Number.isNaN(luas) || !pemilikId || !wilayahId) {
-          alert("Harap lengkapi semua kolom wajib pada setiap baris data.");
+          window.sibataAlert("Harap lengkapi semua kolom wajib pada setiap baris data.");
           return;
         }
 
         if (persilSet.has(persil.toLowerCase())) {
-          alert(`Duplikasi nomor persil terdeteksi di dalam tabel input: "${persil}". Pastikan nomor persil unik.`);
+          window.sibataAlert(`Duplikasi nomor persil terdeteksi di dalam tabel input: "${persil}". Pastikan nomor persil unik.`);
           return;
         }
         persilSet.add(persil.toLowerCase());
@@ -435,22 +448,22 @@ function initBatchGrid() {
         const serverRes = await postServerDataSawah(batchPayload);
 
         if (serverRes.status === 401) {
-          alert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
-          window.location.replace("login.html?redirect=admin.html");
+          window.sibataAlert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
+          window.location.replace("/login");
           return;
         }
 
         if (serverRes.status === 409) {
-          alert(`Gagal: Terdapat data yang mengalami konflik ID/persil: ${JSON.stringify(serverRes.data)}`);
+          window.sibataAlert(`Gagal: Terdapat data yang mengalami konflik ID/persil: ${JSON.stringify(serverRes.data)}`);
           return;
         }
 
         if (serverRes.is_err && serverRes.status !== 201) {
-          alert(`Gagal menyimpan batch data: ${serverRes.status || "Kesalahan server"}`);
+          window.sibataAlert(`Gagal menyimpan batch data: ${serverRes.status || "Kesalahan server"}`);
           return;
         }
 
-        alert(`Berhasil menyimpan ${batchPayload.length} petak sawah sekaligus (Batch Array Insert) ke server MySQL!`);
+        window.sibataAlert(`Berhasil menyimpan ${batchPayload.length} petak sawah sekaligus (Batch Array Insert) ke server MySQL!`);
 
         // Reset form tabel batch
         tbody.innerHTML = "";
@@ -462,7 +475,7 @@ function initBatchGrid() {
         await loadAndRenderAdminTable();
       } catch (err) {
         console.error("Gagal simpan batch array:", err);
-        alert("Terjadi kesalahan koneksi saat mengirim batch data ke server.");
+        window.sibataAlert("Terjadi kesalahan koneksi saat mengirim batch data ke server.");
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -555,7 +568,7 @@ function initJsonBatchEditor() {
         textarea.value = JSON.stringify(parsed, null, 2);
         updateJsonIndicator();
       } catch (e) {
-        alert("JSON tidak valid: " + e.message);
+        window.sibataAlert("JSON tidak valid: " + e.message);
       }
     });
   }
@@ -576,12 +589,12 @@ function initJsonBatchEditor() {
       try {
         parsed = JSON.parse(textarea.value.trim());
       } catch (err) {
-        alert("Sintaks JSON tidak valid. Periksa tanda koma, kurung siku, dan petik ganda.");
+        window.sibataAlert("Sintaks JSON tidak valid. Periksa tanda koma, kurung siku, dan petik ganda.");
         return;
       }
 
       if (!Array.isArray(parsed) || parsed.length === 0) {
-        alert("Payload harus berupa Array of Objects non-kosong: [ { ... }, { ... } ]");
+        window.sibataAlert("Payload harus berupa Array of Objects non-kosong: [ { ... }, { ... } ]");
         return;
       }
 
@@ -595,27 +608,27 @@ function initJsonBatchEditor() {
         const serverRes = await postServerDataSawah(parsed);
 
         if (serverRes.status === 401) {
-          alert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
-          window.location.replace("login.html?redirect=admin.html");
+          window.sibataAlert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
+          window.location.replace("/login");
           return;
         }
 
         if (serverRes.status === 409) {
-          alert(`Gagal: Terjadi konflik ID / nomor persil: ${JSON.stringify(serverRes.data)}`);
+          window.sibataAlert(`Gagal: Terjadi konflik ID / nomor persil: ${JSON.stringify(serverRes.data)}`);
           return;
         }
 
         if (serverRes.is_err && serverRes.status !== 201) {
-          alert(`Gagal mengirim data JSON: ${serverRes.status || "Kesalahan server"}`);
+          window.sibataAlert(`Gagal mengirim data JSON: ${serverRes.status || "Kesalahan server"}`);
           return;
         }
 
-        alert(`Berhasil mengimpor ${parsed.length} data petak sawah dari JSON Array ke server!`);
+        window.sibataAlert(`Berhasil mengimpor ${parsed.length} data petak sawah dari JSON Array ke server!`);
         textarea.value = "";
         await loadAndRenderAdminTable();
       } catch (err) {
         console.error("Gagal kirim JSON batch:", err);
-        alert("Terjadi kesalahan koneksi saat mengirim data JSON.");
+        window.sibataAlert("Terjadi kesalahan koneksi saat mengirim data JSON.");
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -629,12 +642,12 @@ function initJsonBatchEditor() {
 // ==========================================================================
 // 6. Pengelolaan Data Sawah (READ, UPDATE, DELETE - Single & Batch Delete)
 // ==========================================================================
-async function loadAndRenderAdminTable() {
+async function loadAndRenderAdminTable({ resetPage = false } = {}) {
   const tbody = document.getElementById("admin-table-body");
   const countLabel = document.getElementById("admin-table-count");
   if (!tbody || !countLabel) return;
 
-  tbody.innerHTML = '<tr><td colspan="7" class="table-empty">Mengambil data dari server MySQL...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="8" class="table-empty">Mengambil data dari server MySQL...</td></tr>';
   countLabel.textContent = "Memuat data...";
 
   try {
@@ -653,11 +666,62 @@ async function loadAndRenderAdminTable() {
     }
 
     currentAdminSawahList = sawahList;
-    renderAdminTableRows(currentAdminSawahList);
+    const validIds = new Set(sawahList.map((s) => String(s.id)));
+    Array.from(selectedSawahIds).forEach((id) => {
+      if (!validIds.has(id)) selectedSawahIds.delete(id);
+    });
+
+    if (resetPage) adminCurrentPage = 1;
+
+    const searchInput = document.getElementById("admin-search-input");
+    const q = searchInput ? searchInput.value.toLowerCase().trim() : "";
+    const filtered = q
+      ? sawahList.filter((item) => {
+          const idMatch = String(item.id || "").toLowerCase().includes(q);
+          const persilMatch = String(item.nomor_persil || "").toLowerCase().includes(q);
+          const pemilikMatch = item.pemilikData?.nama ? item.pemilikData.nama.toLowerCase().includes(q) : false;
+          const desaMatch = item.wilayahData?.desa ? item.wilayahData.desa.toLowerCase().includes(q) : false;
+          return idMatch || persilMatch || pemilikMatch || desaMatch;
+        })
+      : sawahList;
+
+    currentFilteredSawahList = filtered;
+    renderAdminTableRows(currentFilteredSawahList);
   } catch (err) {
     console.error("Gagal render tabel admin:", err);
-    tbody.innerHTML = '<tr><td colspan="7" class="table-empty" style="color: #dc2626;">Gagal memuat data dari server. Pastikan server aktif.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="table-empty" style="color: #dc2626;">Gagal memuat data dari server. Pastikan server aktif.</td></tr>';
   }
+}
+
+function renderAdminPagination(totalItems, totalPages) {
+  const container = document.getElementById("admin-pagination");
+  if (!container) return;
+
+  container.innerHTML = "";
+  if (totalItems === 0 || totalPages <= 1) return;
+
+  const createBtn = (label, page, disabled = false, active = false) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `admin-page-btn${active ? " active" : ""}`;
+    btn.textContent = label;
+    btn.disabled = disabled;
+    if (!disabled && !active) {
+      btn.addEventListener("click", () => {
+        adminCurrentPage = page;
+        renderAdminTableRows(currentFilteredSawahList);
+      });
+    }
+    return btn;
+  };
+
+  container.appendChild(createBtn("‹", adminCurrentPage - 1, adminCurrentPage <= 1));
+
+  for (let p = 1; p <= totalPages; p += 1) {
+    container.appendChild(createBtn(String(p), p, false, p === adminCurrentPage));
+  }
+
+  container.appendChild(createBtn("›", adminCurrentPage + 1, adminCurrentPage >= totalPages));
 }
 
 function renderAdminTableRows(dataList) {
@@ -666,18 +730,35 @@ function renderAdminTableRows(dataList) {
   const checkAll = document.getElementById("check-all-rows");
   if (!tbody || !countLabel) return;
 
-  if (checkAll) checkAll.checked = false;
+  currentFilteredSawahList = dataList;
+  const totalItems = dataList.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / ADMIN_PAGE_SIZE));
+  if (adminCurrentPage > totalPages) adminCurrentPage = totalPages;
+  if (adminCurrentPage < 1) adminCurrentPage = 1;
+
+  const startIdx = (adminCurrentPage - 1) * ADMIN_PAGE_SIZE;
+  const pageItems = dataList.slice(startIdx, startIdx + ADMIN_PAGE_SIZE);
+
+  if (checkAll) {
+    checkAll.checked =
+      pageItems.length > 0 &&
+      pageItems.every((item) => selectedSawahIds.has(String(item.id)));
+  }
   updateBatchDeleteToolbar();
 
   tbody.innerHTML = "";
-  countLabel.textContent = `Total data tersimpan: ${dataList.length} petak sawah`;
 
-  if (dataList.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" class="table-empty">Tidak ada data petak sawah yang sesuai.</td></tr>';
+  if (totalItems === 0) {
+    countLabel.textContent = "Total data tersimpan: 0 petak sawah";
+    tbody.innerHTML = '<tr><td colspan="8" class="table-empty">Tidak ada data petak sawah yang sesuai.</td></tr>';
+    renderAdminPagination(0, 1);
     return;
   }
 
-  dataList.forEach((item) => {
+  const endIdx = Math.min(startIdx + pageItems.length, totalItems);
+  countLabel.textContent = `Menampilkan ${startIdx + 1}–${endIdx} dari ${totalItems} petak sawah (Halaman ${adminCurrentPage}/${totalPages})`;
+
+  pageItems.forEach((item) => {
     const tr = document.createElement("tr");
     tr.id = `admin-row-${item.id}`;
     tr.dataset.sawahId = item.id;
@@ -695,30 +776,52 @@ function renderAdminTableRows(dataList) {
       legalBadge = "badge-warning";
     }
 
+    const kan = item.kandidatData || null;
+    const statusPenilaian = kan?.status_penilaian || "Belum Dinilai";
+    let dcBadge = "badge-neutral";
+    if (statusPenilaian === "Layak") {
+      dcBadge = "badge-success";
+    } else if (statusPenilaian === "Dipertimbangkan") {
+      dcBadge = "badge-warning";
+    } else if (statusPenilaian === "Tidak Layak") {
+      dcBadge = "badge-danger";
+    }
+    const dcSkorText = kan && kan.skor_kelayakan !== undefined ? `Skor: ${kan.skor_kelayakan}/100` : "Belum ada skor";
+
+    const isRowSelected = selectedSawahIds.has(String(item.id));
+    if (isRowSelected) tr.classList.add("row-selected");
+
     tr.innerHTML = `
-      <td style="text-align: center;">
-        <input type="checkbox" class="table-checkbox row-select-checkbox" data-id="${item.id}" title="Pilih baris ${item.id}">
+      <td data-label="Pilih" style="text-align: center;">
+        <input type="checkbox" class="table-checkbox row-select-checkbox" data-id="${item.id}" title="Pilih baris ${item.id}" ${isRowSelected ? "checked" : ""}>
       </td>
-      <td>
+      <td data-label="ID &amp; No. Persil">
         <span class="badge-id-mono">${item.id}</span>
         <span class="cell-sub" style="margin-top: 4px; font-weight: 600; color: var(--text-dark);">${item.nomor_persil}</span>
       </td>
-      <td>
+      <td data-label="Pemilik">
         <span class="cell-primary">${pemilikName}</span>
       </td>
-      <td>
+      <td data-label="Lokasi Wilayah">
         <span class="cell-primary">Ds. ${desaName}</span>
         <span class="cell-sub">Kec. ${kecName}</span>
       </td>
-      <td>
+      <td data-label="Luas &amp; Tipe">
         <span class="cell-primary">${item.luas_hektar} Ha</span>
         <span class="cell-sub">${item.jenis_sawah || "Tadah Hujan"}</span>
       </td>
-      <td>
+      <td data-label="Status Hukum">
         <span class="badge ${legalBadge}">${statusKat}</span>
       </td>
-      <td style="text-align: center;">
+      <td data-label="Penilaian DC">
+        <span class="badge ${dcBadge}">${statusPenilaian}</span>
+        <span class="cell-sub" style="margin-top: 4px;">${dcSkorText}</span>
+      </td>
+      <td data-label="Aksi" style="text-align: center;">
         <div class="row-actions-group" style="justify-content: center;">
+          <button type="button" class="btn-row-edit btn-row-dc" data-dc-sawah-id="${item.id}" title="Edit penilaian kelayakan Data Center">
+            Nilai
+          </button>
           <button type="button" class="btn-row-edit" data-edit-id="${item.id}" title="Perbarui data petak sawah">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -739,15 +842,31 @@ function renderAdminTableRows(dataList) {
     tbody.appendChild(tr);
   });
 
-  // Listener checkbox tiap baris
+  // Listener checkbox tiap baris (tersimpan lintas halaman)
   document.querySelectorAll(".row-select-checkbox").forEach((cb) => {
     cb.addEventListener("change", () => {
+      const id = String(cb.getAttribute("data-id"));
+      if (cb.checked) selectedSawahIds.add(id);
+      else selectedSawahIds.delete(id);
+
+      if (checkAll) {
+        const visibleCbs = Array.from(document.querySelectorAll(".row-select-checkbox"));
+        checkAll.checked = visibleCbs.length > 0 && visibleCbs.every((c) => c.checked);
+      }
       updateBatchDeleteToolbar();
     });
   });
 
+  // Listener tombol nilai Data Center
+  document.querySelectorAll(".btn-row-dc").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const sawahId = btn.getAttribute("data-dc-sawah-id");
+      openPenilaianDcModal(sawahId);
+    });
+  });
+
   // Listener tombol edit
-  document.querySelectorAll(".btn-row-edit").forEach((btn) => {
+  document.querySelectorAll(".btn-row-edit:not(.btn-row-dc)").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.getAttribute("data-edit-id");
       openEditModal(id);
@@ -758,18 +877,19 @@ function renderAdminTableRows(dataList) {
   document.querySelectorAll(".btn-row-del").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const id = btn.getAttribute("data-del-id");
-      if (confirm(`Apakah Anda yakin ingin menghapus petak sawah ID "${id}" dari basis data?`)) {
+      if (await window.sibataConfirm(`Apakah Anda yakin ingin menghapus petak sawah ID "${id}" dari basis data?`)) {
         await executeDelete([id]);
       }
     });
   });
+
+  renderAdminPagination(totalItems, totalPages);
 }
 
 function updateBatchDeleteToolbar() {
   const banner = document.getElementById("batch-delete-banner");
   const label = document.getElementById("selected-count-label");
   const exportCount = document.getElementById("batch-export-count");
-  const selectedCbs = document.querySelectorAll(".row-select-checkbox:checked");
 
   // Highlight baris yang dicentang
   document.querySelectorAll(".row-select-checkbox").forEach((cb) => {
@@ -782,7 +902,7 @@ function updateBatchDeleteToolbar() {
 
   if (!banner || !label) return;
 
-  const count = selectedCbs.length;
+  const count = selectedSawahIds.size;
   if (count > 0) {
     banner.style.display = "flex";
     label.textContent = String(count);
@@ -796,31 +916,26 @@ function updateBatchDeleteToolbar() {
 // 7. Aksi Batch Delete (DELETE /api/data_sawah dengan Array of IDs)
 // ==========================================================================
 async function executeDelete(idArray) {
-  if (!isLoggedIn()) {
-    alert("Sesi login Anda tidak aktif. Silakan masuk terlebih dahulu.");
-    window.location.replace("login.html?redirect=admin.html");
-    return;
-  }
-
   try {
     const res = await deleteServerDataSawah(idArray);
 
     if (res.status === 401) {
-      alert("Sesi login telah kedaluwarsa. Silakan login kembali.");
-      window.location.replace("login.html?redirect=admin.html");
+      window.sibataAlert("Sesi login telah kedaluwarsa. Silakan login kembali.");
+      window.location.replace("/login");
       return;
     }
 
     if (res.status === 404) {
-      alert(`Sebagian data tidak ditemukan di database: ${JSON.stringify(res.data)}`);
+      window.sibataAlert(`Sebagian data tidak ditemukan di database: ${JSON.stringify(res.data)}`);
     } else {
-      alert(`Berhasil menghapus ${idArray.length} data sawah dari server MySQL!`);
+      idArray.forEach((id) => selectedSawahIds.delete(String(id)));
+      window.sibataAlert(`Berhasil menghapus ${idArray.length} data sawah dari server MySQL!`);
     }
 
     await loadAndRenderAdminTable();
   } catch (err) {
     console.error("Gagal hapus:", err);
-    alert("Terjadi kesalahan saat menghapus data.");
+    window.sibataAlert("Terjadi kesalahan saat menghapus data.");
   }
 }
 
@@ -831,12 +946,15 @@ function initAdminTableActions() {
   const searchInput = document.getElementById("admin-search-input");
   const btnRefresh = document.getElementById("btn-admin-refresh");
 
-  // Select all checkbox
+  // Select all checkbox (halaman aktif, tanpa mereset halaman lain)
   if (checkAll) {
     checkAll.addEventListener("change", () => {
       const isChecked = checkAll.checked;
       document.querySelectorAll(".row-select-checkbox").forEach((cb) => {
         cb.checked = isChecked;
+        const id = String(cb.getAttribute("data-id"));
+        if (isChecked) selectedSawahIds.add(id);
+        else selectedSawahIds.delete(id);
       });
       updateBatchDeleteToolbar();
     });
@@ -845,13 +963,12 @@ function initAdminTableActions() {
   // Tombol Hapus Terpilih (Batch Delete Array of IDs)
   if (btnBatchDelete) {
     btnBatchDelete.addEventListener("click", async () => {
-      const selectedCbs = document.querySelectorAll(".row-select-checkbox:checked");
-      const ids = Array.from(selectedCbs).map((cb) => cb.getAttribute("data-id"));
+      const ids = Array.from(selectedSawahIds);
 
       if (ids.length === 0) return;
 
       const confirmMsg = `PERINGATAN: Anda akan menghapus ${ids.length} data sawah berikut sekaligus:\n\n${ids.join(", ")}\n\nLanjutkan penghapusan batch ke server?`;
-      if (confirm(confirmMsg)) {
+      if (await window.sibataConfirm(confirmMsg)) {
         await executeDelete(ids);
       }
     });
@@ -859,6 +976,7 @@ function initAdminTableActions() {
 
   if (btnClearSelect) {
     btnClearSelect.addEventListener("click", () => {
+      selectedSawahIds.clear();
       if (checkAll) checkAll.checked = false;
       document.querySelectorAll(".row-select-checkbox").forEach((cb) => (cb.checked = false));
       updateBatchDeleteToolbar();
@@ -876,6 +994,7 @@ function initAdminTableActions() {
         const desaMatch = item.wilayahData?.desa ? item.wilayahData.desa.toLowerCase().includes(q) : false;
         return idMatch || persilMatch || pemilikMatch || desaMatch;
       });
+      adminCurrentPage = 1;
       renderAdminTableRows(filtered);
     });
   }
@@ -883,7 +1002,7 @@ function initAdminTableActions() {
   if (btnRefresh) {
     btnRefresh.addEventListener("click", async () => {
       if (searchInput) searchInput.value = "";
-      await loadAndRenderAdminTable();
+      await loadAndRenderAdminTable({ resetPage: true });
     });
   }
 }
@@ -894,7 +1013,7 @@ function initAdminTableActions() {
 function openEditModal(id) {
   const item = currentAdminSawahList.find((s) => String(s.id) === String(id));
   if (!item) {
-    alert("Data petak sawah tidak ditemukan.");
+    window.sibataAlert("Data petak sawah tidak ditemukan.");
     return;
   }
 
@@ -967,27 +1086,119 @@ function initEditSawahModal() {
         const res = await putServerDataSawah(updatePayload);
 
         if (res.status === 401) {
-          alert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
-          window.location.replace("login.html?redirect=admin.html");
+          window.sibataAlert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
+          window.location.replace("/login");
           return;
         }
 
         if (res.status === 404) {
-          alert(`Gagal: ID petak sawah "${id}" tidak ditemukan di server.`);
+          window.sibataAlert(`Gagal: ID petak sawah "${id}" tidak ditemukan di server.`);
           return;
         }
 
         if (res.is_err && res.status !== 200) {
-          alert(`Gagal memperbarui data: ${res.status || "Kesalahan server"}`);
+          window.sibataAlert(`Gagal memperbarui data: ${res.status || "Kesalahan server"}`);
           return;
         }
 
-        alert(`Berhasil memperbarui data petak sawah "${id}" (${persil})!`);
+        window.sibataAlert(`Berhasil memperbarui data petak sawah "${id}" (${persil})!`);
         closeModal();
         await loadAndRenderAdminTable();
       } catch (err) {
         console.error("Gagal update sawah:", err);
-        alert("Terjadi kesalahan koneksi saat memperbarui data di server.");
+        window.sibataAlert("Terjadi kesalahan koneksi saat memperbarui data di server.");
+      }
+    });
+  }
+}
+
+// ==========================================================================
+// 8b. Modal Penilaian Kelayakan Data Center (POST / PUT /api/kandidat_lokasi)
+// ==========================================================================
+function openPenilaianDcModal(sawahId) {
+  const item = currentAdminSawahList.find((s) => String(s.id) === String(sawahId));
+  if (!item) {
+    window.sibataAlert("Data petak sawah tidak ditemukan.");
+    return;
+  }
+
+  const modal = document.getElementById("penilaian-dc-modal");
+  const subtitle = document.getElementById("penilaian-dc-subtitle");
+  const kan = item.kandidatData || null;
+
+  document.getElementById("penilaian-dc-kandidat-id").value = kan?.id || "";
+  document.getElementById("penilaian-dc-sawah-id").value = item.id;
+  document.getElementById("penilaian-dc-status").value = kan?.status_penilaian || "Dipertimbangkan";
+  document.getElementById("penilaian-dc-skor").value = kan?.skor_kelayakan ?? 70;
+  document.getElementById("penilaian-dc-blok").value = kan?.nama_blok || `Blok DC ${item.nomor_persil || item.id}`;
+  document.getElementById("penilaian-dc-tanggal").value = kan?.tanggal_penilaian || new Date().toISOString().split("T")[0];
+  document.getElementById("penilaian-dc-catatan").value = kan?.catatan || "";
+
+  if (subtitle) {
+    subtitle.textContent = `Petak ${item.id} (${item.nomor_persil || "-"}) — ${kan ? "Perbarui penilaian" : "Buat penilaian baru"}`;
+  }
+
+  if (modal) modal.classList.add("active");
+}
+
+function initPenilaianDcModal() {
+  const modal = document.getElementById("penilaian-dc-modal");
+  const closeBtn = document.getElementById("penilaian-dc-close-btn");
+  const cancelBtn = document.getElementById("btn-cancel-penilaian-dc");
+  const form = document.getElementById("form-penilaian-dc");
+
+  if (!modal) return;
+
+  const closeModal = () => {
+    modal.classList.remove("active");
+  };
+
+  if (closeBtn) closeBtn.addEventListener("click", closeModal);
+  if (cancelBtn) cancelBtn.addEventListener("click", closeModal);
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeModal();
+  });
+
+  if (form) {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const kandidatId = document.getElementById("penilaian-dc-kandidat-id").value.trim();
+      const sawahId = document.getElementById("penilaian-dc-sawah-id").value.trim();
+      const statusPenilaian = document.getElementById("penilaian-dc-status").value;
+      const skor = parseInt(document.getElementById("penilaian-dc-skor").value, 10);
+      const namaBlok = document.getElementById("penilaian-dc-blok").value.trim();
+      const tanggal = document.getElementById("penilaian-dc-tanggal").value;
+      const catatan = document.getElementById("penilaian-dc-catatan").value.trim();
+
+      const payload = {
+        sawah_id: sawahId,
+        nama_blok: namaBlok,
+        skor_kelayakan: Number.isNaN(skor) ? 0 : Math.max(0, Math.min(100, skor)),
+        status_penilaian: statusPenilaian,
+        catatan: catatan || null,
+        tanggal_penilaian: tanggal
+      };
+
+      try {
+        let res;
+        if (kandidatId) {
+          res = await putServerKandidatLokasi({ id: kandidatId, ...payload });
+        } else {
+          res = await postServerKandidatLokasi(payload);
+        }
+
+        if (!res.ok) {
+          window.sibataAlert(`Gagal menyimpan penilaian Data Center: ${res.status || res.message || "Kesalahan server"}`);
+          return;
+        }
+
+        window.sibataAlert(`Penilaian Data Center untuk petak "${sawahId}" berhasil disimpan!`);
+        closeModal();
+        await loadAndRenderAdminTable();
+      } catch (err) {
+        console.error("Gagal simpan penilaian DC:", err);
+        window.sibataAlert("Terjadi kesalahan koneksi saat menyimpan penilaian Data Center.");
       }
     });
   }
@@ -1189,7 +1400,7 @@ function initCrudPemilik() {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-id");
         const item = cachedPemilik.find((p) => String(p.id) === String(id));
-        if (!confirm(`Hapus pemilik "${item?.nama || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
+        if (!await window.sibataConfirm(`Hapus pemilik "${item?.nama || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
         const res = await deleteServerPemilik([id]);
         if (res.ok) {
           showCrudAlert(alertEl, `Pemilik "${item?.nama || id}" berhasil dihapus.`, false);
@@ -1199,7 +1410,7 @@ function initCrudPemilik() {
         } else {
           const errMsg = getCrudErrorMessage(res, "Gagal menghapus data pemilik.");
           showCrudAlert(alertEl, errMsg, true);
-          alert(`Gagal menghapus:\n\n${errMsg}`);
+          window.sibataAlert(`Gagal menghapus:\n\n${errMsg}`);
         }
       });
     });
@@ -1226,8 +1437,8 @@ function initCrudPemilik() {
         ? await putServerPemilik(payload)
         : await postServerPemilik(payload);
       if (res.httpStatus === 401 || res.status === 401) {
-        alert("Sesi login berakhir. Silakan login kembali.");
-        window.location.replace("login.html?redirect=admin.html");
+        window.sibataAlert("Sesi login berakhir. Silakan login kembali.");
+        window.location.replace("/login");
         return;
       }
       if (!res.ok) {
@@ -1388,7 +1599,7 @@ function initCrudWilayah() {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-id");
         const item = cachedWilayah.find((w) => String(w.id) === String(id));
-        if (!confirm(`Hapus wilayah "${item?.desa || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
+        if (!await window.sibataConfirm(`Hapus wilayah "${item?.desa || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
         const res = await deleteServerWilayah([id]);
         if (res.ok) {
           showCrudAlert(alertEl, `Wilayah "${item?.desa || id}" berhasil dihapus.`, false);
@@ -1398,7 +1609,7 @@ function initCrudWilayah() {
         } else {
           const errMsg = getCrudErrorMessage(res, "Gagal menghapus data wilayah.");
           showCrudAlert(alertEl, errMsg, true);
-          alert(`Gagal menghapus:\n\n${errMsg}`);
+          window.sibataAlert(`Gagal menghapus:\n\n${errMsg}`);
         }
       });
     });
@@ -1433,8 +1644,8 @@ function initCrudWilayah() {
         ? await putServerWilayah(payload)
         : await postServerWilayah(payload);
       if (res.httpStatus === 401 || res.status === 401) {
-        alert("Sesi login berakhir. Silakan login kembali.");
-        window.location.replace("login.html?redirect=admin.html");
+        window.sibataAlert("Sesi login berakhir. Silakan login kembali.");
+        window.location.replace("/login");
         return;
       }
       if (!res.ok) {
@@ -1589,7 +1800,7 @@ function initCrudStatus() {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-id");
         const item = cachedStatus.find((s) => String(s.id) === String(id));
-        if (!confirm(`Hapus status "${item?.kategori || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
+        if (!await window.sibataConfirm(`Hapus status "${item?.kategori || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
         const res = await deleteServerStatusLahan([id]);
         if (res.ok) {
           showCrudAlert(alertEl, `Status "${item?.kategori || id}" berhasil dihapus.`, false);
@@ -1599,7 +1810,7 @@ function initCrudStatus() {
         } else {
           const errMsg = getCrudErrorMessage(res, "Gagal menghapus data status lahan.");
           showCrudAlert(alertEl, errMsg, true);
-          alert(`Gagal menghapus:\n\n${errMsg}`);
+          window.sibataAlert(`Gagal menghapus:\n\n${errMsg}`);
         }
       });
     });
@@ -1626,8 +1837,8 @@ function initCrudStatus() {
         ? await putServerStatusLahan(payload)
         : await postServerStatusLahan(payload);
       if (res.httpStatus === 401 || res.status === 401) {
-        alert("Sesi login berakhir. Silakan login kembali.");
-        window.location.replace("login.html?redirect=admin.html");
+        window.sibataAlert("Sesi login berakhir. Silakan login kembali.");
+        window.location.replace("/login");
         return;
       }
       if (!res.ok) {
@@ -1776,7 +1987,7 @@ function initCrudPengairan() {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-id");
         const item = cachedJenisPengairan.find((jp) => String(jp.id) === String(id));
-        if (!confirm(`Hapus jenis pengairan "${item?.nama || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
+        if (!await window.sibataConfirm(`Hapus jenis pengairan "${item?.nama || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
         const res = await deleteServerJenisPengairan([id]);
         if (res.ok) {
           showCrudAlert(alertEl, `Jenis pengairan "${item?.nama || id}" berhasil dihapus.`, false);
@@ -1786,7 +1997,7 @@ function initCrudPengairan() {
         } else {
           const errMsg = getCrudErrorMessage(res, "Gagal menghapus jenis pengairan.");
           showCrudAlert(alertEl, errMsg, true);
-          alert(`Gagal menghapus:\n\n${errMsg}`);
+          window.sibataAlert(`Gagal menghapus:\n\n${errMsg}`);
         }
       });
     });
@@ -1812,8 +2023,8 @@ function initCrudPengairan() {
         ? await putServerJenisPengairan(payload)
         : await postServerJenisPengairan(payload);
       if (res.httpStatus === 401 || res.status === 401) {
-        alert("Sesi login berakhir. Silakan login kembali.");
-        window.location.replace("login.html?redirect=admin.html");
+        window.sibataAlert("Sesi login berakhir. Silakan login kembali.");
+        window.location.replace("/login");
         return;
       }
       if (!res.ok) {
@@ -1900,6 +2111,9 @@ function initExportJsonModal() {
   const btnConfirm = document.getElementById("btn-confirm-export");
   const btnCopy = document.getElementById("btn-export-copy");
 
+  const radioFileJson = document.getElementById("export-filetype-json");
+  const radioFileCsv = document.getElementById("export-filetype-csv");
+  const btnConfirmLabel = document.getElementById("btn-confirm-export-label");
   const radioScopeAll = document.getElementById("export-scope-all");
   const radioScopeSelected = document.getElementById("export-scope-selected");
   const scopeSelectedWrapper = document.getElementById("export-scope-selected-wrapper");
@@ -1914,8 +2128,7 @@ function initExportJsonModal() {
   if (!modal) return;
 
   function getSelectedIds() {
-    const checked = document.querySelectorAll(".row-select-checkbox:checked");
-    return Array.from(checked).map((cb) => cb.getAttribute("data-id"));
+    return Array.from(selectedSawahIds);
   }
 
   function updateModalState(defaultScope = null) {
@@ -1950,17 +2163,25 @@ function initExportJsonModal() {
     if (previewCountEl) previewCountEl.textContent = String(count);
   }
 
+  function isCsvSelected() {
+    return Boolean(radioFileCsv && radioFileCsv.checked);
+  }
+
   function generateDefaultFilename() {
     if (!filenameInput) return;
     const dateStr = new Date().toISOString().split("T")[0];
     const isSelected = radioScopeSelected && radioScopeSelected.checked;
     const isJoined = radioFormatJoined && radioFormatJoined.checked;
+    const ext = isCsvSelected() ? "csv" : "json";
 
     const prefix = "sibata_data_sawah";
     const scopePart = isSelected ? "_terpilih" : "";
     const formatPart = isJoined ? "_lengkap" : "";
 
-    filenameInput.value = `${prefix}${scopePart}${formatPart}_${dateStr}.json`;
+    filenameInput.value = `${prefix}${scopePart}${formatPart}_${dateStr}.${ext}`;
+    if (btnConfirmLabel) {
+      btnConfirmLabel.textContent = `Unduh file (.${ext})`;
+    }
   }
 
   function openModal(preferredScope = "all") {
@@ -1992,6 +2213,12 @@ function initExportJsonModal() {
     if (e.target === modal) closeModal();
   });
 
+  if (radioFileJson) {
+    radioFileJson.addEventListener("change", generateDefaultFilename);
+  }
+  if (radioFileCsv) {
+    radioFileCsv.addEventListener("change", generateDefaultFilename);
+  }
   if (radioScopeAll) {
     radioScopeAll.addEventListener("change", () => {
       updatePreviewCount();
@@ -2071,20 +2298,72 @@ function initExportJsonModal() {
     }));
   }
 
-  // Tombol Unduh Berkas JSON
+  function buildCsvFromPayload(payload) {
+    const isJoined = radioFormatJoined && radioFormatJoined.checked;
+    const escapeCell = (val) => {
+      if (val === null || val === undefined) return "";
+      const str = String(val);
+      if (/[",\r\n]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const rows = isJoined
+      ? payload.map((item) => ({
+          id: item.id,
+          nomor_persil: item.nomor_persil,
+          luas_hektar: item.luas_hektar,
+          jenis_sawah: item.jenis_sawah,
+          latitude: item.koordinat?.latitude ?? "",
+          longitude: item.koordinat?.longitude ?? "",
+          pemilik_id: item.pemilik?.id ?? "",
+          pemilik_nama: item.pemilik?.nama ?? "",
+          pemilik_jenis: item.pemilik?.jenis ?? "",
+          wilayah_id: item.wilayah?.id ?? "",
+          desa: item.wilayah?.desa ?? "",
+          kecamatan: item.wilayah?.kecamatan ?? "",
+          kabupaten: item.wilayah?.kabupaten ?? "",
+          status_lahan_id: item.status_lahan?.id ?? "",
+          status_kategori: item.status_lahan?.kategori ?? "",
+          boleh_alih_fungsi: item.status_lahan?.boleh_alih_fungsi ? "Ya" : "Tidak",
+          dasar_hukum: item.status_lahan?.dasar_hukum ?? "",
+          skor_kelayakan: item.kandidat_data_center?.skor_kelayakan ?? "",
+          status_penilaian: item.kandidat_data_center?.status_penilaian ?? "",
+          catatan: item.kandidat_data_center?.catatan ?? ""
+        }))
+      : payload;
+
+    const headers = Object.keys(rows[0]);
+    const csvLines = [
+      headers.join(","),
+      ...rows.map((row) => headers.map((h) => escapeCell(row[h])).join(","))
+    ];
+    return "\uFEFF" + csvLines.join("\r\n");
+  }
+
+  // Tombol Unduh Berkas JSON / CSV
   if (btnConfirm) {
     btnConfirm.addEventListener("click", () => {
       const payload = getExportPayload();
       if (!payload || payload.length === 0) {
-        alert("Tidak ada data sawah untuk diekspor.");
+        window.sibataAlert("Tidak ada data sawah untuk diekspor.");
         return;
       }
 
+      const useCsv = isCsvSelected();
+      const ext = useCsv ? ".csv" : ".json";
       let filename = filenameInput ? filenameInput.value.trim() : "";
-      if (!filename) filename = "sibata_data_sawah.json";
-      if (!filename.toLowerCase().endsWith(".json")) filename += ".json";
+      if (!filename) filename = `sibata_data_sawah${ext}`;
+      if (!filename.toLowerCase().endsWith(ext)) {
+        filename = filename.replace(/\.(json|csv)$/i, "") + ext;
+      }
 
-      downloadJsonFile(payload, filename);
+      if (useCsv) {
+        downloadCsvFile(buildCsvFromPayload(payload), filename);
+      } else {
+        downloadJsonFile(payload, filename);
+      }
       closeModal();
     });
   }
@@ -2094,13 +2373,15 @@ function initExportJsonModal() {
     btnCopy.addEventListener("click", async () => {
       const payload = getExportPayload();
       if (!payload || payload.length === 0) {
-        alert("Tidak ada data sawah untuk disalin.");
+        window.sibataAlert("Tidak ada data sawah untuk disalin.");
         return;
       }
 
-      const jsonStr = JSON.stringify(payload, null, 2);
+      const textOut = isCsvSelected()
+        ? buildCsvFromPayload(payload).replace(/^\uFEFF/, "")
+        : JSON.stringify(payload, null, 2);
       try {
-        await navigator.clipboard.writeText(jsonStr);
+        await navigator.clipboard.writeText(textOut);
         const originalHtml = btnCopy.innerHTML;
         btnCopy.innerHTML = "✓ Tersalin ke Clipboard!";
         btnCopy.style.borderColor = "var(--primary-green)";
@@ -2111,10 +2392,22 @@ function initExportJsonModal() {
           btnCopy.style.color = "";
         }, 2000);
       } catch (err) {
-        prompt("Salin manual teks JSON berikut:", jsonStr);
+        prompt(`Salin manual teks ${isCsvSelected() ? "CSV" : "JSON"} berikut:`, textOut);
       }
     });
   }
+}
+
+function downloadCsvFile(csvString, filename) {
+  const blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 function downloadJsonFile(data, filename) {
@@ -2134,9 +2427,6 @@ function downloadJsonFile(data, filename) {
 // Inisialisasi Halaman Admin
 // ==========================================================================
 document.addEventListener("DOMContentLoaded", async () => {
-  protectAdminPage();
-  initNavbarAuth();
-
   await loadMasterDropdowns();
 
   initModeSelector();
@@ -2145,6 +2435,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   initJsonBatchEditor();
   initAdminTableActions();
   initEditSawahModal();
+  initPenilaianDcModal();
   initExportJsonModal();
 
   // 4 CRUD Modals untuk data master

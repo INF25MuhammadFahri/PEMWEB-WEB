@@ -693,6 +693,30 @@ export async function postServerKandidatLokasi(kandidatObj) {
 }
 
 /**
+ * Memperbarui evaluasi kandidat lokasi di server melalui PUT /api/kandidat_lokasi
+ * @param {Object} kandidatObj
+ */
+export async function putServerKandidatLokasi(kandidatObj) {
+  const payload = Array.isArray(kandidatObj) ? kandidatObj[0] : kandidatObj;
+  try {
+    const res = await fetch("/api/kandidat_lokasi", {
+      method: "PUT",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload)
+    });
+    const result = await res.json();
+    return {
+      ok: res.ok,
+      status: res.status,
+      ...result
+    };
+  } catch (err) {
+    console.warn("putServerKandidatLokasi error:", err);
+    return { ok: false, status: 0, is_err: true, error: err.message };
+  }
+}
+
+/**
  * Sinkronisasi data lokal dengan data server secara menyeluruh
  */
 export async function syncDataWithServer() {

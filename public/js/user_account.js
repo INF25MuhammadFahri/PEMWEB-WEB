@@ -87,7 +87,7 @@ function setSessionStatus(state) {
 }
 
 function redirectToLogin(message) {
-  if (message) alert(message);
+  if (message) window.sibataAlert(message);
   window.location.replace(LOGIN_URL);
 }
 
@@ -219,8 +219,12 @@ function initActions() {
   if (extendBtn) extendBtn.addEventListener("click", handleExtend);
 
   if (logoutBtn) {
-    logoutBtn.addEventListener("click", () => {
-      if (confirm("Apakah Anda yakin ingin keluar dari akun ini?")) {
+    logoutBtn.addEventListener("click", async () => {
+      if (await window.sibataConfirm("Apakah Anda yakin ingin keluar dari akun ini?", {
+        title: "Keluar dari Akun?",
+        confirmText: "Ya, Keluar",
+        variant: "warning"
+      })) {
         logout();
       }
     });

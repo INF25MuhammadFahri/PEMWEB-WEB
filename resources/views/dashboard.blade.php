@@ -201,6 +201,11 @@
 
       <div id="wrapper-grid-view" class="cards-grid-container" style="display: none;">
       </div>
+
+      <div class="admin-table-footer">
+        <span id="catalog-page-info" class="cell-sub" style="font-weight: 600;"></span>
+        <nav id="catalog-pagination" class="admin-pagination" aria-label="Navigasi halaman katalog sawah"></nav>
+      </div>
     </section>
   </main>
 
@@ -228,5 +233,5 @@
 @push('scripts')
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script type="module" src="{{ asset('js/dashboard.js') }}"></script>
+  <script type="module" src="{{ asset('js/dashboard.js') }}?v={{ filemtime(public_path('js/dashboard.js')) }}"></script>
 @endpush

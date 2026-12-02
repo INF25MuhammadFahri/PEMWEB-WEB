@@ -7,179 +7,1141 @@
     <div style="max-width: 1280px; margin: 0 auto;">
       <div class="section-head">
         <span class="section-tag">Administrasi</span>
-        <h1 class="section-title">Pusat Pendaftaran &amp; Manajemen Petak Sawah</h1>
+        <h1 class="section-title">Pusat Pendaftaran &amp; Entri Data Petak Sawah</h1>
         <p style="color: var(--text-muted); font-size: 0.9375rem; margin-top: 6px;">
-          Kelola relasi <code>data_sawah</code> menggunakan Laravel Eloquent ORM &amp; Blade.
+          Pendaftaran petak sawah baru ke dalam relasi <code>data_sawah</code>, entri banyak data, serta pengelolaan data master.
         </p>
       </div>
 
-      @if(session('success'))
-        <div style="background: #dcfce7; color: #166534; padding: 12px 16px; border-radius: 8px; margin-bottom: 18px;">
-          {{ session('success') }}
-        </div>
-      @endif
+      <!-- Mode Selector Tabs: Satuan vs Banyak Data (Batch) vs JSON Array -->
+      <div class="admin-mode-selector" role="tablist" aria-label="Pilihan Metode Input">
+        <button type="button" class="admin-mode-tab active" data-target="mode-single-pane" role="tab" aria-selected="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="tab-icon">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+          Formulir Satuan
+        </button>
+        <button type="button" class="admin-mode-tab" data-target="mode-batch-pane" role="tab" aria-selected="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="tab-icon">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="3" y1="9" x2="21" y2="9"></line>
+            <line x1="3" y1="15" x2="21" y2="15"></line>
+            <line x1="9" y1="3" x2="9" y2="21"></line>
+            <line x1="15" y1="3" x2="15" y2="21"></line>
+          </svg>
+          Entri Banyak Data
+        </button>
+        <button type="button" class="admin-mode-tab" data-target="mode-json-pane" role="tab" aria-selected="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="tab-icon">
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+          </svg>
+          Import Format JSON Array
+        </button>
+      </div>
 
-      @if($errors->any())
-        <div style="background: #fee2e2; color: #b91c1c; padding: 12px 16px; border-radius: 8px; margin-bottom: 18px;">
-          <ul style="margin: 0; padding-left: 18px;">
-            @foreach($errors->all() as $error)
-              <li>{{ $error }}</li>
-            @endforeach
-          </ul>
-        </div>
-      @endif
+      <!-- 1. PANE MODE FORMULIR SATUAN -->
+      <div id="mode-single-pane" class="batch-mode-container active">
+        <div class="admin-grid">
+          <section class="admin-card">
+            <div class="admin-card-header">
+              <h2>Pendaftaran Petak Sawah Baru</h2>
+              <p>Operasi <code>POST /api/data_sawah</code> dengan 1 objek data relasional.</p>
+            </div>
 
-      <div class="admin-grid" style="display: grid; gap: 24px;">
-        <section class="admin-card">
-          <div class="admin-card-header">
-            <h2>Tambah Petak Sawah Baru</h2>
-            <p>ID petak (mis. <code>SW-009</code>) otomatis dibuat jika dikosongkan.</p>
+            <form id="form-add-sawah" class="admin-form">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="input-persil">Nomor Persil Resmi <span class="required">*</span></label>
+                  <input type="text" id="input-persil" placeholder="Contoh: PRS-6011" required>
+                  <span class="form-help">Nomor identifikasi petak resmi dari kantor desa / BPN.</span>
+                </div>
+
+                <div class="form-group">
+                  <label for="input-luas">Luas Lahan (Hektar) <span class="required">*</span></label>
+                  <input type="number" id="input-luas" step="0.1" min="0.1" placeholder="Contoh: 10.5" required>
+                  <span class="form-help">Skala fasilitas data center AI umumnya membutuhkan lahan &ge; 5 Hektar.</span>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <div class="label-with-action">
+                    <label for="select-pemilik">Pemilik Lahan (Foreign Key) <span class="required">*</span></label>
+                    <button type="button" id="btn-open-pemilik-modal" class="btn-link">+ Kelola Pemilik</button>
+                  </div>
+                  <select id="select-pemilik" required>
+                    <option value="">-- Pilih Pemilik Terdaftar --</option>
+                  </select>
+                  <span class="form-help">Merujuk ke tabel relasi <code>pemilik.id</code>.</span>
+                </div>
+
+                <div class="form-group">
+                  <div class="label-with-action">
+                    <label for="select-wilayah">Wilayah Administratif (Foreign Key) <span class="required">*</span></label>
+                    <button type="button" id="btn-open-wilayah-modal" class="btn-link">+ Kelola Wilayah</button>
+                  </div>
+                  <select id="select-wilayah" required>
+                    <option value="">-- Pilih Desa / Kecamatan --</option>
+                  </select>
+                  <span class="form-help">Merujuk ke tabel referensi master <code>wilayah.id</code>.</span>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <div class="label-with-action">
+                    <label for="select-jenis-sawah">Jenis Pengairan Sawah <span class="required">*</span></label>
+                    <button type="button" id="btn-open-pengairan-modal" class="btn-link">+ Kelola Pengairan</button>
+                  </div>
+                  <select id="select-jenis-sawah" required>
+                    <option value="Tadah Hujan">Tadah Hujan</option>
+                    <option value="Setengah Teknis">Setengah Teknis</option>
+                    <option value="Irigasi Teknis">Irigasi Teknis</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <div class="label-with-action">
+                    <label for="select-status-hukum">Status Hukum Lahan (Foreign Key) <span class="required">*</span></label>
+                    <button type="button" id="btn-open-status-modal" class="btn-link">+ Kelola Status</button>
+                  </div>
+                  <select id="select-status-hukum" required>
+                    <option value="">-- Pilih Status Hukum --</option>
+                  </select>
+                  <span class="form-help">Menentukan izin alih fungsi non-pertanian.</span>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="input-lat">Titik Garis Lintang (Latitude) <span class="required">*</span></label>
+                  <input type="number" id="input-lat" step="0.0001" placeholder="Contoh: -6.3458" required>
+                </div>
+
+                <div class="form-group">
+                  <label for="input-lng">Titik Garis Bujur (Longitude) <span class="required">*</span></label>
+                  <input type="number" id="input-lng" step="0.0001" placeholder="Contoh: 107.3124" required>
+                </div>
+              </div>
+
+              <div style="margin-top: 10px;">
+                <button type="submit" class="btn-primary full-width">Simpan Petak Sawah ke Basis Data</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </div>
+
+      <!-- 2. PANE MODE BANYAK BARIS (DYNAMIC ARRAY GRID) -->
+      <div id="mode-batch-pane" class="batch-mode-container">
+        <section class="admin-card" style="padding: 28px;">
+          <div class="admin-card-header" style="margin-bottom: 16px;">
+            <h2>Entri Banyak Data Sawah Sekaligus</h2>
+            <p>Tambah baris data sebanyak yang Anda butuhkan, isi nilainya, lalu kirim sekaligus dalam satu payload
+              array ke backend <code>POST /api/data_sawah</code>.</p>
           </div>
 
-          <form action="{{ route('admin.sawah.store') }}" method="POST" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 16px;">
-            @csrf
-            <div class="form-group">
-              <label for="id">ID Sawah (Opsional)</label>
-              <input type="text" id="id" name="id" value="{{ old('id') }}" placeholder="Contoh: SW-009">
+          <form id="form-batch-sawah">
+            <div class="batch-table-scroll-wrapper">
+              <table class="batch-input-table">
+                <thead>
+                  <tr>
+                    <th style="width: 40px; text-align: center;">#</th>
+                    <th style="min-width: 140px;">No. Persil <span class="required">*</span></th>
+                    <th style="min-width: 100px;">Luas (Ha) <span class="required">*</span></th>
+                    <th style="min-width: 180px;">Pemilik Lahan <span class="required">*</span></th>
+                    <th style="min-width: 200px;">Wilayah Desa/Kec <span class="required">*</span></th>
+                    <th style="min-width: 150px;">Jenis Sawah</th>
+                    <th style="min-width: 190px;">Status Hukum</th>
+                    <th style="min-width: 110px;">Latitude</th>
+                    <th style="min-width: 110px;">Longitude</th>
+                    <th style="width: 50px; text-align: center;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="batch-table-body">
+                  <!-- Baris dinamis akan di-generate oleh admin.js -->
+                </tbody>
+              </table>
             </div>
 
-            <div class="form-group">
-              <label for="nomor_persil">Nomor Persil <span class="required">*</span></label>
-              <input type="text" id="nomor_persil" name="nomor_persil" value="{{ old('nomor_persil') }}" placeholder="Contoh: PRS-6001" required>
-            </div>
-
-            <div class="form-group">
-              <label for="pemilik_id">Pemilik Lahan <span class="required">*</span></label>
-              <select id="pemilik_id" name="pemilik_id" required>
-                <option value="">-- Pilih Pemilik --</option>
-                @foreach($pemilikList as $pmk)
-                  <option value="{{ $pmk->id }}" @selected(old('pemilik_id') === $pmk->id)>{{ $pmk->id }} - {{ $pmk->nama }}</option>
-                @endforeach
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="wilayah_id">Wilayah <span class="required">*</span></label>
-              <select id="wilayah_id" name="wilayah_id" required>
-                <option value="">-- Pilih Wilayah --</option>
-                @foreach($wilayahList as $wil)
-                  <option value="{{ $wil->id }}" @selected(old('wilayah_id') === $wil->id)>
-                    {{ $wil->desa }}, {{ $wil->kecamatan }} ({{ $wil->kabupatenKota?->nama }})
-                  </option>
-                @endforeach
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="status_lahan_id">Status Hukum Lahan <span class="required">*</span></label>
-              <select id="status_lahan_id" name="status_lahan_id" required>
-                <option value="">-- Pilih Status --</option>
-                @foreach($statusList as $st)
-                  <option value="{{ $st->id }}" @selected(old('status_lahan_id') === $st->id)>
-                    {{ $st->kategori }} ({{ $st->boleh_alih_fungsi ? 'Boleh Alih Fungsi' : 'Dilindungi' }})
-                  </option>
-                @endforeach
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="luas_hektar">Luas (Hektar) <span class="required">*</span></label>
-              <input type="number" step="0.01" min="0.01" id="luas_hektar" name="luas_hektar" value="{{ old('luas_hektar') }}" placeholder="10.50" required>
-            </div>
-
-            <div class="form-group">
-              <label for="jenis_sawah">Jenis Pengairan Sawah <span class="required">*</span></label>
-              <select id="jenis_sawah" name="jenis_sawah" required>
-                @foreach(['Tadah Hujan', 'Setengah Teknis', 'Irigasi Teknis'] as $jenis)
-                  <option value="{{ $jenis }}" @selected(old('jenis_sawah') === $jenis)>{{ $jenis }}</option>
-                @endforeach
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="latitude">Latitude <span class="required">*</span></label>
-              <input type="number" step="0.00000001" id="latitude" name="latitude" value="{{ old('latitude', '-6.35000000') }}" required>
-            </div>
-
-            <div class="form-group">
-              <label for="longitude">Longitude <span class="required">*</span></label>
-              <input type="number" step="0.00000001" id="longitude" name="longitude" value="{{ old('longitude', '107.31000000') }}" required>
-            </div>
-
-            <div style="grid-column: 1 / -1; margin-top: 6px;">
-              <button type="submit" class="btn-primary">Simpan Data Sawah</button>
+            <!-- Toolbar Kontrol Batch -->
+            <div class="batch-control-toolbar">
+              <div class="batch-left-buttons">
+                <button type="button" id="btn-add-batch-row" class="btn-pill-small btn-pill-outline"
+                  title="Tambah satu baris baru">+ Tambah Baris</button>
+                <button type="button" id="btn-add-batch-3rows" class="btn-pill-small btn-pill-outline"
+                  title="Tambah 3 baris sekaligus">+ Tambah 3 Baris</button>
+                <button type="button" id="btn-clear-batch-rows" class="btn-pill-small btn-pill-danger"
+                  title="Bersihkan baris tabel">Reset Baris</button>
+              </div>
+              <div>
+                <button type="submit" id="btn-submit-batch" class="btn-primary" style="padding: 10px 24px;">
+                  Simpan Semua Baris Sebagai Array (<span id="batch-row-count-badge">0</span> Data)
+                </button>
+              </div>
             </div>
           </form>
         </section>
+      </div>
 
-        <section class="admin-card">
-          <div class="admin-card-header">
-            <h2>Daftar Petak Sawah Terdaftar ({{ $sawahList->count() }})</h2>
-            <p>Menampilkan data langsung dari MySQL melalui relasi Eloquent.</p>
+      <!-- 3. PANE MODE IMPORT JSON ARRAY -->
+      <div id="mode-json-pane" class="batch-mode-container">
+        <section class="admin-card" style="padding: 28px;">
+          <div class="admin-card-header" style="margin-bottom: 20px;">
+            <h2>Import Data Format JSON Array</h2>
+            <p>Salin dan tempel data berformat JSON Array ke dalam formulir di bawah ini untuk dikirim sekaligus ke
+              basis data <code>POST /api/data_sawah</code>.</p>
           </div>
 
-          <div class="table-responsive" style="margin-top: 16px;">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>ID / Persil</th>
-                  <th>Pemilik</th>
-                  <th>Wilayah</th>
-                  <th>Luas &amp; Jenis</th>
-                  <th>Status Hukum</th>
-                  <th>Penilaian DC</th>
-                  <th>Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                @forelse($sawahList as $sawah)
-                  <tr>
-                    <td>
-                      <strong>{{ $sawah->id }}</strong><br>
-                      <small>{{ $sawah->nomor_persil }}</small>
-                    </td>
-                    <td>{{ $sawah->pemilik?->nama ?? '-' }}</td>
-                    <td>
-                      {{ $sawah->wilayah?->desa }}, {{ $sawah->wilayah?->kecamatan }}<br>
-                      <small>{{ $sawah->wilayah?->kabupatenKota?->nama }}</small>
-                    </td>
-                    <td>
-                      {{ number_format($sawah->luas_hektar, 2) }} Ha<br>
-                      <small>{{ $sawah->jenis_sawah }}</small>
-                    </td>
-                    <td>
-                      @if($sawah->statusLahan?->boleh_alih_fungsi)
-                        <span class="badge badge-success">{{ $sawah->statusLahan->kategori }}</span>
-                      @else
-                        <span class="badge badge-danger">{{ $sawah->statusLahan?->kategori ?? 'Dilindungi' }}</span>
-                      @endif
-                    </td>
-                    <td>
-                      @if($sawah->kandidatLokasi)
-                        <strong>{{ $sawah->kandidatLokasi->status_penilaian }}</strong>
-                        ({{ $sawah->kandidatLokasi->skor_kelayakan }})
-                      @else
-                        <span>Belum Dinilai</span>
-                      @endif
-                    </td>
-                    <td>
-                      <form action="{{ route('admin.sawah.destroy', $sawah) }}" method="POST" onsubmit="return confirm('Hapus petak sawah {{ $sawah->id }}?');">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="btn-pill-small btn-pill-danger">Hapus</button>
-                      </form>
-                    </td>
-                  </tr>
-                @empty
-                  <tr>
-                    <td colspan="7" style="text-align: center;">Belum ada data petak sawah.</td>
-                  </tr>
-                @endforelse
-              </tbody>
-            </table>
-          </div>
+          <form id="form-json-batch">
+            <div class="json-batch-editor-wrapper">
+              <div class="json-editor-topbar">
+                <div class="json-topbar-left">
+                  <span class="json-editor-title">Teks Data JSON</span>
+                  <span class="json-editor-subtitle">Format data harus berupa daftar objek di dalam tanda kurung siku
+                    <code>[ { ... } ]</code></span>
+                </div>
+                <span id="json-syntax-indicator" class="json-indicator badge-neutral">Format: [ { ... } ]</span>
+              </div>
+              <textarea id="json-array-input" class="json-textarea" spellcheck="false"
+                placeholder='[&#10;  {&#10;    "nomor_persil": "PRS-9001",&#10;    "luas_hektar": 12.5,&#10;    "pemilik_id": "PMK-001",&#10;    "wilayah_id": "WIL-01",&#10;    "status_lahan_id": "ST-01",&#10;    "jenis_sawah": "Irigasi Teknis",&#10;    "latitude": -6.3458,&#10;    "longitude": 107.3124&#10;  }&#10;]'></textarea>
+            </div>
+
+            <div class="batch-control-toolbar" style="margin-top: 16px;">
+              <div class="batch-left-buttons">
+                <button type="button" id="btn-load-json-sample" class="btn-pill-small btn-pill-outline">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                  </svg>
+                  Muat Contoh Format
+                </button>
+                <button type="button" id="btn-format-json" class="btn-pill-small btn-pill-outline">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="4 7 4 4 20 4 20 7"></polyline>
+                    <line x1="9" y1="20" x2="15" y2="20"></line>
+                    <line x1="12" y1="4" x2="12" y2="20"></line>
+                  </svg>
+                  Rapikan Format JSON
+                </button>
+                <button type="button" id="btn-clear-json" class="btn-pill-small btn-pill-danger">
+                  Bersihkan
+                </button>
+              </div>
+              <div>
+                <button type="submit" id="btn-submit-json-batch" class="btn-primary" style="padding: 10px 24px;">
+                  Simpan Data JSON ke Server
+                </button>
+              </div>
+            </div>
+          </form>
         </section>
       </div>
+
+      <!-- 4. TABEL PENGELOLAAN & CRUD DATA SAWAH LENGKAP -->
+      <section class="admin-data-manager-section" aria-label="Manajemen Data Sawah">
+        <div class="manager-header-bar">
+          <div class="manager-title-group">
+            <h2>Daftar &amp; Pengelolaan Petak Sawah</h2>
+            <p>Kelola seluruh petak sawah dari server MySQL live. Mendukung pengeditan individual dan penghapusan banyak
+              data sekaligus (Batch Delete Array).</p>
+          </div>
+
+          <div class="manager-actions-row">
+            <div class="search-input-wrapper">
+              <svg class="search-icon-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="text" id="admin-search-input" placeholder="Cari ID, Persil, Pemilik, Desa...">
+            </div>
+            <button type="button" id="btn-admin-refresh" class="btn-action-tool" title="Segarkan data dari server live">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+              Refresh
+            </button>
+            <button type="button" id="btn-admin-export-json" class="btn-action-tool btn-action-export" title="Ekspor data sawah ke berkas JSON">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Ekspor Data
+            </button>
+          </div>
+        </div>
+
+        <!-- Toolbar Hapus & Ekspor Banyak Data Sekaligus (Batch Actions Toolbar) -->
+        <div id="batch-delete-banner" class="batch-delete-banner" style="display: none;">
+          <div class="batch-delete-info">
+            <span class="batch-badge-counter" id="selected-count-label">0</span>
+            <span>petak sawah dipilih untuk tindakan massal</span>
+          </div>
+          <div class="batch-banner-actions">
+            <button type="button" id="btn-batch-export-selected" class="btn-batch-action btn-batch-action-export" title="Ekspor baris terpilih ke berkas JSON">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Ekspor Terpilih (<span id="batch-export-count">0</span>)
+            </button>
+            <button type="button" id="btn-clear-selection" class="btn-batch-action btn-batch-action-cancel" title="Batalkan semua pilihan baris">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+              Batal
+            </button>
+            <button type="button" id="btn-execute-batch-delete" class="btn-batch-action btn-batch-action-delete" title="Hapus seluruh baris yang dicentang">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                <line x1="10" y1="11" x2="10" y2="17"></line>
+                <line x1="14" y1="11" x2="14" y2="17"></line>
+              </svg>
+              Hapus Terpilih
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabel Admin CRUD -->
+        <div class="table-container" style="box-shadow: none; border: 1px solid var(--border-color);">
+          <table class="data-table" aria-label="Tabel Petak Sawah Admin">
+            <thead>
+              <tr>
+                <th style="width: 44px; text-align: center;">
+                  <input type="checkbox" id="check-all-rows" class="table-checkbox" title="Pilih Semua Baris">
+                </th>
+                <th>ID &amp; No. Persil</th>
+                <th>Pemilik</th>
+                <th>Lokasi Wilayah</th>
+                <th>Luas &amp; Tipe</th>
+                <th>Status Hukum Lahan</th>
+                <th>Penilaian Data Center</th>
+                <th style="text-align: center;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="admin-table-body">
+              <!-- Diisi secara dinamis oleh admin.js -->
+            </tbody>
+          </table>
+        </div>
+        <div class="admin-table-footer">
+          <div id="admin-table-count" class="cell-sub" style="font-weight: 600;">
+            Memuat data sawah...
+          </div>
+          <nav id="admin-pagination" class="admin-pagination" aria-label="Navigasi halaman tabel sawah"></nav>
+        </div>
+      </section>
     </div>
   </main>
+
+  <!-- MODAL EDIT PETAK SAWAH (PUT /api/data_sawah) -->
+  <div id="edit-sawah-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="edit-sawah-title">
+    <div class="modal-card" style="max-width: 640px;">
+      <div class="modal-card-header">
+        <div>
+          <h2 id="edit-sawah-title">Perbarui Data Petak Sawah</h2>
+          <span class="modal-card-sub">Operasi <code>PUT /api/data_sawah</code> (Update Data)</span>
+        </div>
+        <button type="button" id="edit-sawah-close-btn" class="modal-close" aria-label="Tutup modal edit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-edit-sawah" class="modal-card-body">
+        <input type="hidden" id="edit-sawah-id">
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-persil">Nomor Persil <span class="required">*</span></label>
+            <input type="text" id="edit-persil" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-luas">Luas Lahan (Ha) <span class="required">*</span></label>
+            <input type="number" id="edit-luas" step="0.1" min="0.1" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-select-pemilik">Pemilik Lahan <span class="required">*</span></label>
+            <select id="edit-select-pemilik" required></select>
+          </div>
+          <div class="form-group">
+            <label for="edit-select-wilayah">Wilayah Administratif <span class="required">*</span></label>
+            <select id="edit-select-wilayah" required></select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-select-jenis">Jenis Pengairan <span class="required">*</span></label>
+            <select id="edit-select-jenis" required>
+              <option value="Tadah Hujan">Tadah Hujan</option>
+              <option value="Setengah Teknis">Setengah Teknis</option>
+              <option value="Irigasi Teknis">Irigasi Teknis</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edit-select-status">Status Hukum Lahan <span class="required">*</span></label>
+            <select id="edit-select-status" required></select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-lat">Latitude <span class="required">*</span></label>
+            <input type="number" id="edit-lat" step="0.0001" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-lng">Longitude <span class="required">*</span></label>
+            <input type="number" id="edit-lng" step="0.0001" required>
+          </div>
+        </div>
+
+        <div style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" id="btn-cancel-edit" class="btn-pill-small btn-pill-outline">Batal</button>
+          <button type="submit" class="btn-primary" style="padding: 10px 24px;">Simpan Perubahan (PUT)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PENILAIAN DATA CENTER (POST / PUT /api/kandidat_lokasi) -->
+  <div id="penilaian-dc-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="penilaian-dc-title">
+    <div class="modal-card" style="max-width: 580px;">
+      <div class="modal-card-header">
+        <div>
+          <h2 id="penilaian-dc-title">Penilaian Kelayakan Data Center</h2>
+          <span class="modal-card-sub" id="penilaian-dc-subtitle">Evaluasi status kelayakan lahan sawah untuk Data Center AI</span>
+        </div>
+        <button type="button" id="penilaian-dc-close-btn" class="modal-close" aria-label="Tutup modal penilaian">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-penilaian-dc" class="modal-card-body">
+        <input type="hidden" id="penilaian-dc-kandidat-id">
+        <input type="hidden" id="penilaian-dc-sawah-id">
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="penilaian-dc-status">Status Penilaian <span class="required">*</span></label>
+            <select id="penilaian-dc-status" required>
+              <option value="Layak">Layak</option>
+              <option value="Dipertimbangkan">Dipertimbangkan</option>
+              <option value="Tidak Layak">Tidak Layak</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="penilaian-dc-skor">Skor Kelayakan (0 - 100) <span class="required">*</span></label>
+            <input type="number" id="penilaian-dc-skor" min="0" max="100" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="penilaian-dc-blok">Nama Blok Kandidat <span class="required">*</span></label>
+            <input type="text" id="penilaian-dc-blok" placeholder="Contoh: Blok DC Karawang Utara" required>
+          </div>
+          <div class="form-group">
+            <label for="penilaian-dc-tanggal">Tanggal Penilaian <span class="required">*</span></label>
+            <input type="date" id="penilaian-dc-tanggal" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="penilaian-dc-catatan">Catatan Evaluasi</label>
+          <textarea id="penilaian-dc-catatan" rows="3" placeholder="Catatan teknis kelayakan infrastruktur, kontur, atau regulasi..."></textarea>
+        </div>
+
+        <div style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" id="btn-cancel-penilaian-dc" class="btn-pill-small btn-pill-outline">Batal</button>
+          <button type="submit" class="btn-primary" style="padding: 10px 24px;">Simpan Penilaian</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================= -->
+  <!-- 1. MODAL CRUD PEMILIK LAHAN                             -->
+  <!-- ======================================================= -->
+  <div id="modal-crud-pemilik" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="crud-pemilik-title">
+    <div class="crud-modal-card">
+      <div class="crud-modal-header">
+        <div class="crud-header-brand">
+          <div class="crud-header-icon-box">
+            <span>👤</span>
+          </div>
+          <div>
+            <h2 id="crud-pemilik-title">Kelola Master Pemilik Lahan</h2>
+            <div class="crud-header-tags">
+              <span class="crud-api-badge"><code>/api/pemilik</code></span>
+              <span class="crud-type-badge">Kunci Asing Relasi (Foreign Key)</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="btn-close-crud-pemilik" class="modal-close" aria-label="Tutup modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="crud-modal-body">
+        <div class="crud-split-layout">
+          <div class="crud-form-card">
+            <div class="crud-form-topbar">
+              <div class="crud-form-title-group">
+                <span class="crud-mode-indicator" id="crud-pemilik-mode-badge">Mode Tambah</span>
+                <h3 id="crud-pemilik-form-title">Pendaftaran Pemilik Baru</h3>
+              </div>
+            </div>
+
+            <div id="crud-pemilik-alert" class="crud-alert error"></div>
+
+            <form id="form-crud-pemilik" class="crud-form-inner" autocomplete="off">
+              <input type="hidden" id="crud-pemilik-edit-id">
+
+              <div class="form-group">
+                <label for="crud-pemilik-nama">Nama Pemilik / Kelompok Tani <span class="required">*</span></label>
+                <input type="text" id="crud-pemilik-nama" placeholder="Contoh: H. Suherman / Poktan Maju" required>
+                <span class="form-help">Nama perorangan petani atau asosiasi kelompok tani</span>
+              </div>
+
+              <div class="form-group">
+                <label for="crud-pemilik-jenis">Jenis Kepemilikan Lahan <span class="required">*</span></label>
+                <select id="crud-pemilik-jenis" required>
+                  <option value="Perorangan">Perorangan (Petani Pribadi)</option>
+                  <option value="Kelompok Tani">Kelompok Tani (Gapoktan)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="crud-pemilik-kontak">Nomor Kontak / Telepon</label>
+                <input type="text" id="crud-pemilik-kontak" placeholder="Contoh: 0812-3456-7890">
+                <span class="form-help">Dapat dihubungi untuk konfirmasi legalitas lahan</span>
+              </div>
+
+              <div class="crud-form-actions">
+                <button type="button" id="btn-crud-pemilik-reset" class="btn-crud-form btn-crud-reset">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                  </svg>
+                  Reset
+                </button>
+                <button type="submit" id="btn-crud-pemilik-submit" class="btn-crud-form btn-crud-submit">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                  Simpan Pemilik
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="crud-table-card">
+            <div class="crud-table-topbar">
+              <div class="crud-table-title-wrap">
+                <h3>Daftar Pemilik Terdaftar</h3>
+                <span class="crud-count-badge" id="crud-pemilik-count-wrapper">
+                  <strong id="crud-pemilik-count">0</strong> Data
+                </span>
+              </div>
+              <div class="crud-table-controls">
+                <div class="crud-search-box">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <input type="text" id="crud-pemilik-search" placeholder="Cari pemilik / kontak...">
+                </div>
+                <button type="button" id="btn-crud-pemilik-refresh" class="btn-crud-refresh" title="Segarkan Data">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 4v6h-6"></path>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                  Segarkan
+                </button>
+              </div>
+            </div>
+
+            <div class="crud-table-wrapper">
+              <div id="crud-pemilik-loading" class="crud-loading-msg">
+                <div class="crud-spinner"></div>
+                <span>Memuat data pemilik dari basis data...</span>
+              </div>
+              <div class="crud-table-scroll">
+                <table class="crud-table" id="crud-pemilik-table" style="display:none;">
+                  <thead>
+                    <tr>
+                      <th style="width: 90px;">ID</th>
+                      <th>Nama Pemilik</th>
+                      <th style="width: 140px;">Jenis</th>
+                      <th style="width: 150px;">Kontak</th>
+                      <th style="text-align:center; width: 150px;">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="crud-pemilik-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================= -->
+  <!-- 2. MODAL CRUD WILAYAH ADMINISTRATIF                     -->
+  <!-- ======================================================= -->
+  <div id="modal-crud-wilayah" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="crud-wilayah-title">
+    <div class="crud-modal-card">
+      <div class="crud-modal-header">
+        <div class="crud-header-brand">
+          <div class="crud-header-icon-box">
+            <span>📍</span>
+          </div>
+          <div>
+            <h2 id="crud-wilayah-title">Kelola Wilayah Administratif</h2>
+            <div class="crud-header-tags">
+              <span class="crud-api-badge"><code>/api/wilayah</code></span>
+              <span class="crud-type-badge">Hierarki Wilayah &amp; Risiko Bencana</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="btn-close-crud-wilayah" class="modal-close" aria-label="Tutup modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="crud-modal-body">
+        <div class="crud-split-layout">
+          <div class="crud-form-card">
+            <div class="crud-form-topbar">
+              <div class="crud-form-title-group">
+                <span class="crud-mode-indicator" id="crud-wilayah-mode-badge">Mode Tambah</span>
+                <h3 id="crud-wilayah-form-title">Pendaftaran Wilayah Baru</h3>
+              </div>
+            </div>
+
+            <div id="crud-wilayah-alert" class="crud-alert error"></div>
+
+            <form id="form-crud-wilayah" class="crud-form-inner" autocomplete="off">
+              <input type="hidden" id="crud-wilayah-edit-id">
+
+              <div class="form-group">
+                <label for="crud-wilayah-kabupaten">Kabupaten / Kota <span class="required">*</span></label>
+                <select id="crud-wilayah-kabupaten" required></select>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="crud-wilayah-kecamatan">Kecamatan <span class="required">*</span></label>
+                  <input type="text" id="crud-wilayah-kecamatan" placeholder="Contoh: Cianjur" required>
+                </div>
+                <div class="form-group">
+                  <label for="crud-wilayah-desa">Desa / Kelurahan <span class="required">*</span></label>
+                  <input type="text" id="crud-wilayah-desa" placeholder="Contoh: Sukamaju" required>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="crud-wilayah-luas">Luas Baku Sawah Wilayah (Hektar)</label>
+                <input type="number" id="crud-wilayah-luas" step="0.1" min="0" placeholder="Contoh: 1250.5">
+              </div>
+
+              <div class="form-group">
+                <label style="margin-bottom: 4px;">Tingkat Kerentanan Risiko Bencana</label>
+                <div class="risk-factors-grid">
+                  <div class="risk-factor-item">
+                    <span class="risk-label">Banjir</span>
+                    <select id="crud-wilayah-banjir">
+                      <option value="Rendah">Rendah</option>
+                      <option value="Sedang">Sedang</option>
+                      <option value="Tinggi">Tinggi</option>
+                    </select>
+                  </div>
+                  <div class="risk-factor-item">
+                    <span class="risk-label">Gempa</span>
+                    <select id="crud-wilayah-gempa">
+                      <option value="Rendah">Rendah</option>
+                      <option value="Sedang">Sedang</option>
+                      <option value="Tinggi">Tinggi</option>
+                    </select>
+                  </div>
+                  <div class="risk-factor-item">
+                    <span class="risk-label">Longsor</span>
+                    <select id="crud-wilayah-longsor">
+                      <option value="Rendah">Rendah</option>
+                      <option value="Sedang">Sedang</option>
+                      <option value="Tinggi">Tinggi</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="crud-form-actions">
+                <button type="button" id="btn-crud-wilayah-reset" class="btn-crud-form btn-crud-reset">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                  </svg>
+                  Reset
+                </button>
+                <button type="submit" id="btn-crud-wilayah-submit" class="btn-crud-form btn-crud-submit">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                  Simpan Wilayah
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="crud-table-card">
+            <div class="crud-table-topbar">
+              <div class="crud-table-title-wrap">
+                <h3>Daftar Wilayah Administratif</h3>
+                <span class="crud-count-badge" id="crud-wilayah-count-wrapper">
+                  <strong id="crud-wilayah-count">0</strong> Data
+                </span>
+              </div>
+              <div class="crud-table-controls">
+                <div class="crud-search-box">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <input type="text" id="crud-wilayah-search" placeholder="Cari desa / kecamatan...">
+                </div>
+                <button type="button" id="btn-crud-wilayah-refresh" class="btn-crud-refresh" title="Segarkan Data">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 4v6h-6"></path>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                  Segarkan
+                </button>
+              </div>
+            </div>
+
+            <div class="crud-table-wrapper">
+              <div id="crud-wilayah-loading" class="crud-loading-msg">
+                <div class="crud-spinner"></div>
+                <span>Memuat data wilayah...</span>
+              </div>
+              <div class="crud-table-scroll">
+                <table class="crud-table" id="crud-wilayah-table" style="display:none;">
+                  <thead>
+                    <tr>
+                      <th style="width: 90px;">ID</th>
+                      <th>Desa / Kelurahan</th>
+                      <th>Kecamatan</th>
+                      <th>Kabupaten / Kota</th>
+                      <th style="text-align:center; width: 150px;">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="crud-wilayah-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================= -->
+  <!-- 3. MODAL CRUD STATUS HUKUM LAHAN                       -->
+  <!-- ======================================================= -->
+  <div id="modal-crud-status" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="crud-status-title">
+    <div class="crud-modal-card">
+      <div class="crud-modal-header">
+        <div class="crud-header-brand">
+          <div class="crud-header-icon-box">
+            <span>⚖️</span>
+          </div>
+          <div>
+            <h2 id="crud-status-title">Kelola Status Hukum Lahan</h2>
+            <div class="crud-header-tags">
+              <span class="crud-api-badge"><code>/api/status_lahan</code></span>
+              <span class="crud-type-badge">Perlindungan LP2B &amp; Regulasi Tata Ruang</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="btn-close-crud-status" class="modal-close" aria-label="Tutup modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="crud-modal-body">
+        <div class="crud-split-layout">
+          <div class="crud-form-card">
+            <div class="crud-form-topbar">
+              <div class="crud-form-title-group">
+                <span class="crud-mode-indicator" id="crud-status-mode-badge">Mode Tambah</span>
+                <h3 id="crud-status-form-title">Pendaftaran Status Baru</h3>
+              </div>
+            </div>
+
+            <div id="crud-status-alert" class="crud-alert error"></div>
+
+            <form id="form-crud-status" class="crud-form-inner" autocomplete="off">
+              <input type="hidden" id="crud-status-edit-id">
+
+              <div class="form-group">
+                <label for="crud-status-kategori">Kategori Status Lahan <span class="required">*</span></label>
+                <input type="text" id="crud-status-kategori" placeholder="Contoh: Tanah Kas Desa, LP2B, HGU" required>
+                <span class="form-help">Status kepemilikan yuridis atau hak guna tanah</span>
+              </div>
+
+              <div class="form-group">
+                <label for="crud-status-alih">Legalitas Izin Alih Fungsi Non-Pertanian <span class="required">*</span></label>
+                <select id="crud-status-alih">
+                  <option value="1">Boleh Dialihfungsikan (Non-LP2B / Diizinkan)</option>
+                  <option value="0">Dilarang Dialihfungsikan (Zona LP2B Dilindungi)</option>
+                </select>
+                <span class="form-help">Menentukan skor kelayakan pembangunan Data Center AI</span>
+              </div>
+
+              <div class="form-group">
+                <label for="crud-status-hukum">Dasar Regulasi / Payung Hukum</label>
+                <input type="text" id="crud-status-hukum" placeholder="Contoh: UU No. 41 Tahun 2009 / Perda RTRW">
+              </div>
+
+              <div class="crud-form-actions">
+                <button type="button" id="btn-crud-status-reset" class="btn-crud-form btn-crud-reset">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                  </svg>
+                  Reset
+                </button>
+                <button type="submit" id="btn-crud-status-submit" class="btn-crud-form btn-crud-submit">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                  Simpan Status
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="crud-table-card">
+            <div class="crud-table-topbar">
+              <div class="crud-table-title-wrap">
+                <h3>Daftar Status Hukum Lahan</h3>
+                <span class="crud-count-badge" id="crud-status-count-wrapper">
+                  <strong id="crud-status-count">0</strong> Data
+                </span>
+              </div>
+              <div class="crud-table-controls">
+                <div class="crud-search-box">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <input type="text" id="crud-status-search" placeholder="Cari status / dasar hukum...">
+                </div>
+                <button type="button" id="btn-crud-status-refresh" class="btn-crud-refresh" title="Segarkan Data">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 4v6h-6"></path>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                  Segarkan
+                </button>
+              </div>
+            </div>
+
+            <div class="crud-table-wrapper">
+              <div id="crud-status-loading" class="crud-loading-msg">
+                <div class="crud-spinner"></div>
+                <span>Memuat data status hukum...</span>
+              </div>
+              <div class="crud-table-scroll">
+                <table class="crud-table" id="crud-status-table" style="display:none;">
+                  <thead>
+                    <tr>
+                      <th style="width: 90px;">ID</th>
+                      <th>Kategori Status</th>
+                      <th style="width: 140px;">Alih Fungsi</th>
+                      <th>Dasar Hukum</th>
+                      <th style="text-align:center; width: 150px;">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="crud-status-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================= -->
+  <!-- 4. MODAL CRUD JENIS PENGAIRAN SAWAH                    -->
+  <!-- ======================================================= -->
+  <div id="modal-crud-pengairan" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="crud-pengairan-title">
+    <div class="crud-modal-card">
+      <div class="crud-modal-header">
+        <div class="crud-header-brand">
+          <div class="crud-header-icon-box">
+            <span>💧</span>
+          </div>
+          <div>
+            <h2 id="crud-pengairan-title">Kelola Jenis Pengairan Sawah</h2>
+            <div class="crud-header-tags">
+              <span class="crud-api-badge"><code>/api/jenis_pengairan</code></span>
+              <span class="crud-type-badge">Klasifikasi Sistem Irigasi Lahan</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="btn-close-crud-pengairan" class="modal-close" aria-label="Tutup modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="crud-modal-body">
+        <div class="crud-split-layout">
+          <div class="crud-form-card">
+            <div class="crud-form-topbar">
+              <div class="crud-form-title-group">
+                <span class="crud-mode-indicator" id="crud-pengairan-mode-badge">Mode Tambah</span>
+                <h3 id="crud-pengairan-form-title">Pendaftaran Jenis Pengairan</h3>
+              </div>
+            </div>
+
+            <div id="crud-pengairan-alert" class="crud-alert error"></div>
+
+            <form id="form-crud-pengairan" class="crud-form-inner" autocomplete="off">
+              <input type="hidden" id="crud-pengairan-edit-id">
+
+              <div class="form-group">
+                <label for="crud-pengairan-nama">Nama Jenis Pengairan Sawah <span class="required">*</span></label>
+                <input type="text" id="crud-pengairan-nama" placeholder="Contoh: Irigasi Teknis, Tadah Hujan" required>
+                <span class="form-help">Kategori jaringan pengairan sumber air</span>
+              </div>
+
+              <div class="form-group">
+                <label for="crud-pengairan-deskripsi">Deskripsi Saluran / Karakteristik</label>
+                <textarea id="crud-pengairan-deskripsi" rows="3" placeholder="Contoh: Saluran primer dan sekunder beton permanen dengan suplai air sepanjang tahun"></textarea>
+              </div>
+
+              <div class="crud-form-actions">
+                <button type="button" id="btn-crud-pengairan-reset" class="btn-crud-form btn-crud-reset">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                  </svg>
+                  Reset
+                </button>
+                <button type="submit" id="btn-crud-pengairan-submit" class="btn-crud-form btn-crud-submit">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                  Simpan Pengairan
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="crud-table-card">
+            <div class="crud-table-topbar">
+              <div class="crud-table-title-wrap">
+                <h3>Daftar Jenis Pengairan</h3>
+                <span class="crud-count-badge" id="crud-pengairan-count-wrapper">
+                  <strong id="crud-pengairan-count">0</strong> Data
+                </span>
+              </div>
+              <div class="crud-table-controls">
+                <div class="crud-search-box">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <input type="text" id="crud-pengairan-search" placeholder="Cari jenis pengairan...">
+                </div>
+                <button type="button" id="btn-crud-pengairan-refresh" class="btn-crud-refresh" title="Segarkan Data">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 4v6h-6"></path>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                  Segarkan
+                </button>
+              </div>
+            </div>
+
+            <div class="crud-table-wrapper">
+              <div id="crud-pengairan-loading" class="crud-loading-msg">
+                <div class="crud-spinner"></div>
+                <span>Memuat data jenis pengairan...</span>
+              </div>
+              <div class="crud-table-scroll">
+                <table class="crud-table" id="crud-pengairan-table" style="display:none;">
+                  <thead>
+                    <tr>
+                      <th style="width: 90px;">ID</th>
+                      <th style="width: 200px;">Nama Jenis</th>
+                      <th>Deskripsi / Karakteristik</th>
+                      <th style="text-align:center; width: 150px;">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="crud-pengairan-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EKSPOR DATA SAWAH KE JSON / CSV -->
+  <div id="export-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="modal-card-header">
+        <div>
+          <h2 id="export-modal-title">Ekspor Data Sawah (JSON / CSV)</h2>
+          <span class="modal-card-sub">Unduh kumpulan data sawah dalam format JSON atau CSV (Excel)</span>
+        </div>
+        <button type="button" id="export-modal-close-btn" class="modal-close" aria-label="Tutup modal ekspor">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-card-body" style="display: flex; flex-direction: column; gap: 18px;">
+        <div class="form-group">
+          <label style="font-weight: 700; margin-bottom: 8px; display: block; font-size: 0.875rem;">Format Berkas Ekspor:</label>
+          <div class="export-cards-grid">
+            <label class="export-select-card" for="export-filetype-json">
+              <input type="radio" name="export-filetype" value="json" id="export-filetype-json" checked>
+              <div class="export-card-text">
+                <span class="export-card-title">Format JSON (.json)</span>
+                <span class="export-card-sub">Struktur array JSON untuk API / backup</span>
+              </div>
+            </label>
+            <label class="export-select-card" for="export-filetype-csv">
+              <input type="radio" name="export-filetype" value="csv" id="export-filetype-csv">
+              <div class="export-card-text">
+                <span class="export-card-title">Format CSV (.csv)</span>
+                <span class="export-card-sub">Tabel spreadsheet untuk Excel / Sheets</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label style="font-weight: 700; margin-bottom: 8px; display: block; font-size: 0.875rem;">Cakupan Data yang Diekspor:</label>
+          <div class="export-cards-grid">
+            <label class="export-select-card" for="export-scope-all">
+              <input type="radio" name="export-scope" value="all" id="export-scope-all" checked>
+              <div class="export-card-text">
+                <span class="export-card-title">Semua Data Sawah</span>
+                <span class="export-card-sub"><strong id="export-total-count">0</strong> petak tersimpan</span>
+              </div>
+            </label>
+            <label class="export-select-card" for="export-scope-selected" id="export-scope-selected-wrapper">
+              <input type="radio" name="export-scope" value="selected" id="export-scope-selected">
+              <div class="export-card-text">
+                <span class="export-card-title">Hanya Data Terpilih</span>
+                <span class="export-card-sub"><strong id="export-selected-count">0</strong> petak dicentang</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label style="font-weight: 700; margin-bottom: 8px; display: block; font-size: 0.875rem;">Format Struktur Berkas JSON:</label>
+          <div class="export-cards-column">
+            <label class="export-select-card" for="export-format-raw">
+              <input type="radio" name="export-format" value="raw" id="export-format-raw" checked>
+              <div class="export-card-text">
+                <span class="export-card-title">Format Tabel Standar / Raw (Kompatibel Import)</span>
+                <span class="export-card-desc">Kolom tabel murni (<code>id</code>, <code>nomor_persil</code>,
+                  <code>pemilik_id</code>, dsb). Cocok untuk backup data dan dapat langsung di-import kembali melalui
+                  tab <em>Import JSON Array</em>.</span>
+              </div>
+            </label>
+            <label class="export-select-card" for="export-format-joined">
+              <input type="radio" name="export-format" value="joined" id="export-format-joined">
+              <div class="export-card-text">
+                <span class="export-card-title">Format Relasional Lengkap (Joined View)</span>
+                <span class="export-card-desc">Menyertakan detail objek nama pemilik, desa, kecamatan, izin alih fungsi,
+                  dan skor kandidat data center. Cocok untuk analisis komprehensif.</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="export-filename" style="font-weight: 700; font-size: 0.875rem;">Nama Berkas:</label>
+          <div style="display: flex; align-items: center;">
+            <input type="text" id="export-filename" value="sibata_data_sawah.json"
+              style="width: 100%; font-family: var(--font-mono); font-size: 0.875rem; border-radius: var(--radius-sm); border: 1.5px solid var(--border-strong); padding: 9px 12px;">
+          </div>
+          <span class="form-help">Nama berkas yang akan diunduh ke komputer Anda.</span>
+        </div>
+
+        <div id="export-preview-box"
+          style="font-size: 0.8125rem; color: var(--primary-green); background: #f0fdf4; border: 1px solid #bbf7d0; padding: 10px 14px; border-radius: var(--radius-sm);">
+          &#x2139; Siap mengekspor <strong id="export-preview-count">0</strong> data petak sawah.
+        </div>
+
+        <div class="export-modal-actions">
+          <button type="button" id="btn-export-copy" class="btn-export-action btn-outline" title="Salin data JSON ke clipboard">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            Salin ke Clipboard
+          </button>
+          <button type="button" id="btn-cancel-export" class="btn-export-action btn-outline">
+            Batal
+          </button>
+          <button type="button" id="btn-confirm-export" class="btn-export-action btn-primary">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span id="btn-confirm-export-label">Unduh file (.json)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 @endsection
+
+@push('scripts')
+  <script type="module" src="{{ asset('js/admin.js') }}?v={{ filemtime(public_path('js/admin.js')) }}"></script>
+@endpush
