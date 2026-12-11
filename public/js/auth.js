@@ -1,11 +1,11 @@
-// Modul Manajemen Otentikasi & Sesi SIBATA
+// Modul Manajemen Otentikasi & Sesi AGRIDATA
 // Sesuai dengan spesifikasi: doc/client to server login and Sesion.md
 
-const AUTH_STORAGE_KEY = "sibata_auth_state";
-const SESSION_ID_KEY = "sibata_session_id";
-const USERNAME_KEY = "sibata_auth_username";
-const DISPLAY_NAME_KEY = "sibata_auth_name";
-const ROLES_KEY = "sibata_auth_roles";
+const AUTH_STORAGE_KEY = "agridata_auth_state";
+const SESSION_ID_KEY = "agridata_session_id";
+const USERNAME_KEY = "agridata_auth_username";
+const DISPLAY_NAME_KEY = "agridata_auth_name";
+const ROLES_KEY = "agridata_auth_roles";
 
 let sessionHeartbeatTimer = null;
 
@@ -49,7 +49,7 @@ export function getAuthUser() {
 
   return {
     username,
-    name: localStorage.getItem(DISPLAY_NAME_KEY) || "Administrator SIBATA",
+    name: localStorage.getItem(DISPLAY_NAME_KEY) || "Administrator AGRIDATA",
     role: roles,
     sessionId: getSessionId()
   };

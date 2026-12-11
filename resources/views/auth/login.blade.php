@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'SIBATA - Masuk Panel Admin')
+@section('title', 'AGRIDATA - Masuk Panel Admin')
 
 @section('content')
   <main class="login-page-main">

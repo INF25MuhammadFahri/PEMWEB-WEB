@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>@yield('title', 'SIBATA - Modernisasi & Keberlanjutan Tata Lahan Sawah Jawa Barat')</title>
+  <title>@yield('title', 'AGRIDATA - Modernisasi & Keberlanjutan Tata Lahan Sawah Jawa Barat')</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
@@ -16,13 +16,13 @@
 
 <body>
   <header class="site-header">
-    <a href="{{ route('dashboard') }}" class="logo" aria-label="Beranda SIBATA">
+    <a href="{{ route('dashboard') }}" class="logo" aria-label="Beranda AGRIDATA">
       <svg class="logo-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M11 20A7 7 0 0 1 4 13a7 7 0 0 1 7-7c1.5 0 2.9.5 4 1.3L12 10l6 1-1.3 4C17.5 17.1 18 18.5 18 20"></path>
         <path d="M12 10l9-7"></path>
       </svg>
-      <span>SIBATA</span>
+      <span>AGRIDATA</span>
     </a>
 
     <button type="button" class="mobile-nav-toggle" id="btn-mobile-menu" aria-label="Buka navigasi menu"
@@ -72,7 +72,7 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-brand">
-        <h4>SIBATA JAWA BARAT</h4>
+        <h4>AGRIDATA JAWA BARAT</h4>
         <p>Luas dan Jumlah sawah di Jawa Barat yang tersedia untuk Dijadikan Data Center AI.</p>
       </div>
       <nav class="footer-nav" aria-label="Navigasi Footer">
@@ -87,27 +87,27 @@
       </nav>
     </div>
     <div class="footer-bottom">
-      <span>SIBATA &mdash; Laravel {{ app()->version() }}</span>
+      <span>AGRIDATA &mdash; Laravel {{ app()->version() }}</span>
     </div>
   </footer>
 
-  <!-- Global SIBATA Alert & Confirm Modal -->
-  <div id="sibata-dialog-modal" class="modal-backdrop sibata-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="sibata-dialog-title">
+  <!-- Global AGRIDATA Alert & Confirm Modal -->
+  <div id="agridata-dialog-modal" class="modal-backdrop agridata-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="agridata-dialog-title">
     <div class="modal-card confirm-modal-card">
-      <button type="button" id="sibata-dialog-close" class="modal-close confirm-modal-close" aria-label="Tutup dialog">
+      <button type="button" id="agridata-dialog-close" class="modal-close confirm-modal-close" aria-label="Tutup dialog">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
         </svg>
       </button>
 
-      <div id="sibata-dialog-icon" class="confirm-modal-icon" aria-hidden="true"></div>
-      <h2 id="sibata-dialog-title" class="confirm-modal-title">Informasi</h2>
-      <p id="sibata-dialog-message" class="confirm-modal-message" style="white-space: pre-line;"></p>
+      <div id="agridata-dialog-icon" class="confirm-modal-icon" aria-hidden="true"></div>
+      <h2 id="agridata-dialog-title" class="confirm-modal-title">Informasi</h2>
+      <p id="agridata-dialog-message" class="confirm-modal-message" style="white-space: pre-line;"></p>
 
-      <div id="sibata-dialog-actions" class="confirm-modal-actions">
-        <button type="button" id="sibata-dialog-cancel" class="btn-confirm-cancel">Batal</button>
-        <button type="button" id="sibata-dialog-confirm" class="btn-primary-solid">OK</button>
+      <div id="agridata-dialog-actions" class="confirm-modal-actions">
+        <button type="button" id="agridata-dialog-cancel" class="btn-confirm-cancel">Batal</button>
+        <button type="button" id="agridata-dialog-confirm" class="btn-primary-solid">OK</button>
       </div>
     </div>
   </div>
@@ -141,14 +141,14 @@
       let activeResolver = null;
 
       function openDialog({ isConfirm, message, htmlMessage, title, confirmText, cancelText, variant }) {
-        const modal = document.getElementById('sibata-dialog-modal');
-        const iconEl = document.getElementById('sibata-dialog-icon');
-        const titleEl = document.getElementById('sibata-dialog-title');
-        const msgEl = document.getElementById('sibata-dialog-message');
-        const actionsEl = document.getElementById('sibata-dialog-actions');
-        const btnCancel = document.getElementById('sibata-dialog-cancel');
-        const btnConfirm = document.getElementById('sibata-dialog-confirm');
-        const btnClose = document.getElementById('sibata-dialog-close');
+        const modal = document.getElementById('agridata-dialog-modal');
+        const iconEl = document.getElementById('agridata-dialog-icon');
+        const titleEl = document.getElementById('agridata-dialog-title');
+        const msgEl = document.getElementById('agridata-dialog-message');
+        const actionsEl = document.getElementById('agridata-dialog-actions');
+        const btnCancel = document.getElementById('agridata-dialog-cancel');
+        const btnConfirm = document.getElementById('agridata-dialog-confirm');
+        const btnClose = document.getElementById('agridata-dialog-close');
 
         if (!modal) {
           return Promise.resolve(isConfirm ? window.confirm(message) : (window.alert(message), true));
@@ -214,8 +214,8 @@
         });
       }
 
-      window.sibataAlert = (message, options = {}) => openDialog({ ...options, isConfirm: false, message });
-      window.sibataConfirm = (message, options = {}) => openDialog({ ...options, isConfirm: true, message });
+      window.agridataAlert = (message, options = {}) => openDialog({ ...options, isConfirm: false, message });
+      window.agridataConfirm = (message, options = {}) => openDialog({ ...options, isConfirm: true, message });
     })();
   </script>
 

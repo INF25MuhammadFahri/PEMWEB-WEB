@@ -1,6 +1,6 @@
-# PEMWEB-WEB — SIBATA (Laravel 13)
+# PEMWEB-WEB — AGRIDATA (Laravel 13)
 
-**SIBATA (Sistem Informasi Tata Lahan Sawah Jawa Barat)** adalah aplikasi web berbasis **Laravel 13** untuk pemetaan, pendataan, dan evaluasi kelayakan alih fungsi lahan sawah menjadi kawasan Data Center AI dengan mempertimbangkan regulasi LP2B (UU No. 41/2009), profil risiko bencana, dan kedekatan infrastruktur teknis.
+**AGRIDATA (Sistem Informasi Tata Lahan Pertanian & Kesiapan Data Center AI Jawa Barat)** adalah aplikasi web berbasis **Laravel 13** untuk pemetaan, pendataan, dan evaluasi kelayakan alih fungsi lahan sawah menjadi kawasan Data Center AI dengan mempertimbangkan regulasi LP2B (UU No. 41/2009), profil risiko bencana, dan kedekatan infrastruktur teknis.
 
 ---
 
@@ -40,9 +40,9 @@
      ```
 
 4. **Siapkan database MySQL:**
-   Pastikan service MySQL berjalan, lalu buat database `sibata_db`:
+   Pastikan service MySQL berjalan, lalu buat database `agridata_db`:
    ```sql
-   CREATE DATABASE IF NOT EXISTS sibata_db;
+   CREATE DATABASE IF NOT EXISTS agridata_db;
    ```
    Sesuaikan `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` di file `.env` jika berbeda dengan pengaturan lokal Anda.
 

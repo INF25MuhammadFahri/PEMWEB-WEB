@@ -33,7 +33,7 @@ class AccountManagerController extends Controller
             'username' => $validated['username'],
             'name' => $validated['display_name'],
             'display_name' => $validated['display_name'],
-            'email' => $validated['email'] ?? "{$validated['username']}@sibata.local",
+            'email' => $validated['email'] ?? "{$validated['username']}@agridata.local",
             'password' => Hash::make($validated['password']),
             'roles' => $validated['roles'],
         ]);

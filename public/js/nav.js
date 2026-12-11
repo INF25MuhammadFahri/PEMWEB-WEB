@@ -233,8 +233,8 @@ export function initNav() {
       window.addEventListener("storage", (e) => {
         if (
           e.key === null ||
-          e.key.startsWith("sibata_auth") ||
-          e.key === "sibata_session_id"
+          e.key.startsWith("agridata_auth") ||
+          e.key === "agridata_session_id"
         ) {
           renderNav();
         }

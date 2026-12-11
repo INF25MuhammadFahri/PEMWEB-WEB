@@ -1,4 +1,4 @@
-// Data Dummy SIBATA - Studi Kasus: Sawah Jawa Barat untuk Data Center AI
+// Data Dummy AGRIDATA - Studi Kasus: Sawah Jawa Barat untuk Data Center AI
 
 export const kabupatenKota = [
   { id: "KAB-01", nama: "Kabupaten Karawang", jenis: "Kabupaten" },

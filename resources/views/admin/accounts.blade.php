@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'SIBATA - Manajemen Akun')
+@section('title', 'AGRIDATA - Manajemen Akun')
 
 @section('content')
   <main class="site-main admin-main-container">
@@ -49,7 +49,7 @@
 
             <div class="form-group">
               <label for="email">Email (Opsional)</label>
-              <input type="email" id="email" name="email" value="{{ old('email') }}" placeholder="opsional@sibata.local">
+              <input type="email" id="email" name="email" value="{{ old('email') }}" placeholder="opsional@agridata.local">
             </div>
 
             <div class="form-group">
@@ -128,7 +128,7 @@
           e.preventDefault();
           const username = form.dataset.username || '';
           const escaped = username.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-          const ok = await window.sibataConfirm('', {
+          const ok = await window.agridataConfirm('', {
             title: 'Hapus Akun Pengguna?',
             htmlMessage: `Akun <span class="confirm-username-pill">${escaped}</span> akan dihapus secara permanen dan tidak dapat dipulihkan.`,
             confirmText: 'Ya, Hapus',

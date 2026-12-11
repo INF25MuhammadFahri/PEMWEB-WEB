@@ -4,18 +4,18 @@ namespace Tests\Feature;
 
 use App\Models\DataSawah;
 use App\Models\User;
-use Database\Seeders\SibataSeeder;
+use Database\Seeders\AgridataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-class SibataMigrationTest extends TestCase
+class AgridataMigrationTest extends TestCase
 {
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(SibataSeeder::class);
+        $this->seed(AgridataSeeder::class);
     }
 
     public function test_dashboard_displays_seeded_metrics(): void

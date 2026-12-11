@@ -14,10 +14,10 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
-class SibataSeeder extends Seeder
+class AgridataSeeder extends Seeder
 {
     /**
-     * Run the database seeds based on SIBATA-SEMESTER3 init.sql & account.json.
+     * Run the database seeds based on AGRIDATA init.sql & account.json.
      */
     public function run(): void
     {
@@ -25,9 +25,9 @@ class SibataSeeder extends Seeder
         User::updateOrCreate(
             ['username' => 'admin'],
             [
-                'name' => 'Administrator SIBATA',
-                'display_name' => 'Administrator SIBATA',
-                'email' => 'admin@sibata.local',
+                'name' => 'Administrator AGRIDATA',
+                'display_name' => 'Administrator AGRIDATA',
+                'email' => 'admin@agridata.local',
                 'password' => Hash::make('admin'),
                 'roles' => ['admin', 'manager', 'viewer'],
             ]
@@ -38,7 +38,7 @@ class SibataSeeder extends Seeder
             [
                 'name' => 'Joko',
                 'display_name' => 'Joko',
-                'email' => 'joko@sibata.local',
+                'email' => 'joko@agridata.local',
                 'password' => Hash::make('uong'),
                 'roles' => ['viewer'],
             ]

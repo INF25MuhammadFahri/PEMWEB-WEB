@@ -11,13 +11,13 @@ import {
 import { getAuthHeaders } from "./auth.js";
 
 const STORAGE_KEYS = {
-  SAWAH: "sibata_data_sawah",
-  PEMILIK: "sibata_pemilik",
-  KANDIDAT: "sibata_kandidat",
-  WILAYAH: "sibata_wilayah",
-  INFRASTRUKTUR: "sibata_infrastruktur",
-  STATUS_LAHAN: "sibata_status_lahan",
-  KABUPATEN: "sibata_kabupaten"
+  SAWAH: "agridata_data_sawah",
+  PEMILIK: "agridata_pemilik",
+  KANDIDAT: "agridata_kandidat",
+  WILAYAH: "agridata_wilayah",
+  INFRASTRUKTUR: "agridata_infrastruktur",
+  STATUS_LAHAN: "agridata_status_lahan",
+  KABUPATEN: "agridata_kabupaten"
 };
 
 // -------------------------------------------------------------

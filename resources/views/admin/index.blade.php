@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'SIBATA - Panel Admin (Manajemen Lahan Sawah)')
+@section('title', 'AGRIDATA - Panel Admin (Manajemen Lahan Sawah)')
 
 @section('content')
   <main class="site-main admin-main-container">
@@ -1106,7 +1106,7 @@
         <div class="form-group">
           <label for="export-filename" style="font-weight: 700; font-size: 0.875rem;">Nama Berkas:</label>
           <div style="display: flex; align-items: center;">
-            <input type="text" id="export-filename" value="sibata_data_sawah.json"
+            <input type="text" id="export-filename" value="agridata_data_sawah.json"
               style="width: 100%; font-family: var(--font-mono); font-size: 0.875rem; border-radius: var(--radius-sm); border: 1.5px solid var(--border-strong); padding: 9px 12px;">
           </div>
           <span class="form-help">Nama berkas yang akan diunduh ke komputer Anda.</span>

@@ -227,18 +227,18 @@ function initSingleSawahForm() {
       const serverRes = await postServerDataSawah(payloadSawah);
 
       if (serverRes.status === 401) {
-        window.sibataAlert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
+        window.agridataAlert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
         window.location.replace("/login");
         return;
       }
 
       if (serverRes.status === 409) {
-        window.sibataAlert(`Gagal: Nomor persil "${persil}" atau ID mengalami konflik di basis data.`);
+        window.agridataAlert(`Gagal: Nomor persil "${persil}" atau ID mengalami konflik di basis data.`);
         return;
       }
 
       if (serverRes.is_err && serverRes.status !== 201) {
-        window.sibataAlert(`Gagal menyimpan data: ${serverRes.status || "Kesalahan server"}`);
+        window.agridataAlert(`Gagal menyimpan data: ${serverRes.status || "Kesalahan server"}`);
         return;
       }
 
@@ -246,11 +246,11 @@ function initSingleSawahForm() {
       await evaluateAndSaveCandidate(persil, luas, statusHukumId);
 
       form.reset();
-      window.sibataAlert(`Berhasil menyimpan petak sawah "${persil}" ke basis data MySQL!`);
+      window.agridataAlert(`Berhasil menyimpan petak sawah "${persil}" ke basis data MySQL!`);
       await loadAndRenderAdminTable();
     } catch (err) {
       console.error("Gagal submit sawah:", err);
-      window.sibataAlert("Terjadi kesalahan koneksi saat mengirim data ke server.");
+      window.agridataAlert("Terjadi kesalahan koneksi saat mengirim data ke server.");
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false;
@@ -395,7 +395,7 @@ function initBatchGrid() {
       const rows = tbody.querySelectorAll("tr");
 
       if (rows.length === 0) {
-        window.sibataAlert("Tidak ada baris data untuk disimpan. Klik '+ Tambah Baris' terlebih dahulu.");
+        window.agridataAlert("Tidak ada baris data untuk disimpan. Klik '+ Tambah Baris' terlebih dahulu.");
         return;
       }
 
@@ -414,12 +414,12 @@ function initBatchGrid() {
         const lng = parseFloat(row.querySelector(".batch-lng").value);
 
         if (!persil || Number.isNaN(luas) || !pemilikId || !wilayahId) {
-          window.sibataAlert("Harap lengkapi semua kolom wajib pada setiap baris data.");
+          window.agridataAlert("Harap lengkapi semua kolom wajib pada setiap baris data.");
           return;
         }
 
         if (persilSet.has(persil.toLowerCase())) {
-          window.sibataAlert(`Duplikasi nomor persil terdeteksi di dalam tabel input: "${persil}". Pastikan nomor persil unik.`);
+          window.agridataAlert(`Duplikasi nomor persil terdeteksi di dalam tabel input: "${persil}". Pastikan nomor persil unik.`);
           return;
         }
         persilSet.add(persil.toLowerCase());
@@ -448,22 +448,22 @@ function initBatchGrid() {
         const serverRes = await postServerDataSawah(batchPayload);
 
         if (serverRes.status === 401) {
-          window.sibataAlert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
+          window.agridataAlert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
           window.location.replace("/login");
           return;
         }
 
         if (serverRes.status === 409) {
-          window.sibataAlert(`Gagal: Terdapat data yang mengalami konflik ID/persil: ${JSON.stringify(serverRes.data)}`);
+          window.agridataAlert(`Gagal: Terdapat data yang mengalami konflik ID/persil: ${JSON.stringify(serverRes.data)}`);
           return;
         }
 
         if (serverRes.is_err && serverRes.status !== 201) {
-          window.sibataAlert(`Gagal menyimpan batch data: ${serverRes.status || "Kesalahan server"}`);
+          window.agridataAlert(`Gagal menyimpan batch data: ${serverRes.status || "Kesalahan server"}`);
           return;
         }
 
-        window.sibataAlert(`Berhasil menyimpan ${batchPayload.length} petak sawah sekaligus (Batch Array Insert) ke server MySQL!`);
+        window.agridataAlert(`Berhasil menyimpan ${batchPayload.length} petak sawah sekaligus (Batch Array Insert) ke server MySQL!`);
 
         // Reset form tabel batch
         tbody.innerHTML = "";
@@ -475,7 +475,7 @@ function initBatchGrid() {
         await loadAndRenderAdminTable();
       } catch (err) {
         console.error("Gagal simpan batch array:", err);
-        window.sibataAlert("Terjadi kesalahan koneksi saat mengirim batch data ke server.");
+        window.agridataAlert("Terjadi kesalahan koneksi saat mengirim batch data ke server.");
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -568,7 +568,7 @@ function initJsonBatchEditor() {
         textarea.value = JSON.stringify(parsed, null, 2);
         updateJsonIndicator();
       } catch (e) {
-        window.sibataAlert("JSON tidak valid: " + e.message);
+        window.agridataAlert("JSON tidak valid: " + e.message);
       }
     });
   }
@@ -589,12 +589,12 @@ function initJsonBatchEditor() {
       try {
         parsed = JSON.parse(textarea.value.trim());
       } catch (err) {
-        window.sibataAlert("Sintaks JSON tidak valid. Periksa tanda koma, kurung siku, dan petik ganda.");
+        window.agridataAlert("Sintaks JSON tidak valid. Periksa tanda koma, kurung siku, dan petik ganda.");
         return;
       }
 
       if (!Array.isArray(parsed) || parsed.length === 0) {
-        window.sibataAlert("Payload harus berupa Array of Objects non-kosong: [ { ... }, { ... } ]");
+        window.agridataAlert("Payload harus berupa Array of Objects non-kosong: [ { ... }, { ... } ]");
         return;
       }
 
@@ -608,27 +608,27 @@ function initJsonBatchEditor() {
         const serverRes = await postServerDataSawah(parsed);
 
         if (serverRes.status === 401) {
-          window.sibataAlert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
+          window.agridataAlert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
           window.location.replace("/login");
           return;
         }
 
         if (serverRes.status === 409) {
-          window.sibataAlert(`Gagal: Terjadi konflik ID / nomor persil: ${JSON.stringify(serverRes.data)}`);
+          window.agridataAlert(`Gagal: Terjadi konflik ID / nomor persil: ${JSON.stringify(serverRes.data)}`);
           return;
         }
 
         if (serverRes.is_err && serverRes.status !== 201) {
-          window.sibataAlert(`Gagal mengirim data JSON: ${serverRes.status || "Kesalahan server"}`);
+          window.agridataAlert(`Gagal mengirim data JSON: ${serverRes.status || "Kesalahan server"}`);
           return;
         }
 
-        window.sibataAlert(`Berhasil mengimpor ${parsed.length} data petak sawah dari JSON Array ke server!`);
+        window.agridataAlert(`Berhasil mengimpor ${parsed.length} data petak sawah dari JSON Array ke server!`);
         textarea.value = "";
         await loadAndRenderAdminTable();
       } catch (err) {
         console.error("Gagal kirim JSON batch:", err);
-        window.sibataAlert("Terjadi kesalahan koneksi saat mengirim data JSON.");
+        window.agridataAlert("Terjadi kesalahan koneksi saat mengirim data JSON.");
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -877,7 +877,7 @@ function renderAdminTableRows(dataList) {
   document.querySelectorAll(".btn-row-del").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const id = btn.getAttribute("data-del-id");
-      if (await window.sibataConfirm(`Apakah Anda yakin ingin menghapus petak sawah ID "${id}" dari basis data?`)) {
+      if (await window.agridataConfirm(`Apakah Anda yakin ingin menghapus petak sawah ID "${id}" dari basis data?`)) {
         await executeDelete([id]);
       }
     });
@@ -920,22 +920,22 @@ async function executeDelete(idArray) {
     const res = await deleteServerDataSawah(idArray);
 
     if (res.status === 401) {
-      window.sibataAlert("Sesi login telah kedaluwarsa. Silakan login kembali.");
+      window.agridataAlert("Sesi login telah kedaluwarsa. Silakan login kembali.");
       window.location.replace("/login");
       return;
     }
 
     if (res.status === 404) {
-      window.sibataAlert(`Sebagian data tidak ditemukan di database: ${JSON.stringify(res.data)}`);
+      window.agridataAlert(`Sebagian data tidak ditemukan di database: ${JSON.stringify(res.data)}`);
     } else {
       idArray.forEach((id) => selectedSawahIds.delete(String(id)));
-      window.sibataAlert(`Berhasil menghapus ${idArray.length} data sawah dari server MySQL!`);
+      window.agridataAlert(`Berhasil menghapus ${idArray.length} data sawah dari server MySQL!`);
     }
 
     await loadAndRenderAdminTable();
   } catch (err) {
     console.error("Gagal hapus:", err);
-    window.sibataAlert("Terjadi kesalahan saat menghapus data.");
+    window.agridataAlert("Terjadi kesalahan saat menghapus data.");
   }
 }
 
@@ -968,7 +968,7 @@ function initAdminTableActions() {
       if (ids.length === 0) return;
 
       const confirmMsg = `PERINGATAN: Anda akan menghapus ${ids.length} data sawah berikut sekaligus:\n\n${ids.join(", ")}\n\nLanjutkan penghapusan batch ke server?`;
-      if (await window.sibataConfirm(confirmMsg)) {
+      if (await window.agridataConfirm(confirmMsg)) {
         await executeDelete(ids);
       }
     });
@@ -1013,7 +1013,7 @@ function initAdminTableActions() {
 function openEditModal(id) {
   const item = currentAdminSawahList.find((s) => String(s.id) === String(id));
   if (!item) {
-    window.sibataAlert("Data petak sawah tidak ditemukan.");
+    window.agridataAlert("Data petak sawah tidak ditemukan.");
     return;
   }
 
@@ -1086,27 +1086,27 @@ function initEditSawahModal() {
         const res = await putServerDataSawah(updatePayload);
 
         if (res.status === 401) {
-          window.sibataAlert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
+          window.agridataAlert("Sesi login telah kedaluwarsa. Silakan masuk kembali.");
           window.location.replace("/login");
           return;
         }
 
         if (res.status === 404) {
-          window.sibataAlert(`Gagal: ID petak sawah "${id}" tidak ditemukan di server.`);
+          window.agridataAlert(`Gagal: ID petak sawah "${id}" tidak ditemukan di server.`);
           return;
         }
 
         if (res.is_err && res.status !== 200) {
-          window.sibataAlert(`Gagal memperbarui data: ${res.status || "Kesalahan server"}`);
+          window.agridataAlert(`Gagal memperbarui data: ${res.status || "Kesalahan server"}`);
           return;
         }
 
-        window.sibataAlert(`Berhasil memperbarui data petak sawah "${id}" (${persil})!`);
+        window.agridataAlert(`Berhasil memperbarui data petak sawah "${id}" (${persil})!`);
         closeModal();
         await loadAndRenderAdminTable();
       } catch (err) {
         console.error("Gagal update sawah:", err);
-        window.sibataAlert("Terjadi kesalahan koneksi saat memperbarui data di server.");
+        window.agridataAlert("Terjadi kesalahan koneksi saat memperbarui data di server.");
       }
     });
   }
@@ -1118,7 +1118,7 @@ function initEditSawahModal() {
 function openPenilaianDcModal(sawahId) {
   const item = currentAdminSawahList.find((s) => String(s.id) === String(sawahId));
   if (!item) {
-    window.sibataAlert("Data petak sawah tidak ditemukan.");
+    window.agridataAlert("Data petak sawah tidak ditemukan.");
     return;
   }
 
@@ -1189,16 +1189,16 @@ function initPenilaianDcModal() {
         }
 
         if (!res.ok) {
-          window.sibataAlert(`Gagal menyimpan penilaian Data Center: ${res.status || res.message || "Kesalahan server"}`);
+          window.agridataAlert(`Gagal menyimpan penilaian Data Center: ${res.status || res.message || "Kesalahan server"}`);
           return;
         }
 
-        window.sibataAlert(`Penilaian Data Center untuk petak "${sawahId}" berhasil disimpan!`);
+        window.agridataAlert(`Penilaian Data Center untuk petak "${sawahId}" berhasil disimpan!`);
         closeModal();
         await loadAndRenderAdminTable();
       } catch (err) {
         console.error("Gagal simpan penilaian DC:", err);
-        window.sibataAlert("Terjadi kesalahan koneksi saat menyimpan penilaian Data Center.");
+        window.agridataAlert("Terjadi kesalahan koneksi saat menyimpan penilaian Data Center.");
       }
     });
   }
@@ -1400,7 +1400,7 @@ function initCrudPemilik() {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-id");
         const item = cachedPemilik.find((p) => String(p.id) === String(id));
-        if (!await window.sibataConfirm(`Hapus pemilik "${item?.nama || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
+        if (!await window.agridataConfirm(`Hapus pemilik "${item?.nama || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
         const res = await deleteServerPemilik([id]);
         if (res.ok) {
           showCrudAlert(alertEl, `Pemilik "${item?.nama || id}" berhasil dihapus.`, false);
@@ -1410,7 +1410,7 @@ function initCrudPemilik() {
         } else {
           const errMsg = getCrudErrorMessage(res, "Gagal menghapus data pemilik.");
           showCrudAlert(alertEl, errMsg, true);
-          window.sibataAlert(`Gagal menghapus:\n\n${errMsg}`);
+          window.agridataAlert(`Gagal menghapus:\n\n${errMsg}`);
         }
       });
     });
@@ -1437,7 +1437,7 @@ function initCrudPemilik() {
         ? await putServerPemilik(payload)
         : await postServerPemilik(payload);
       if (res.httpStatus === 401 || res.status === 401) {
-        window.sibataAlert("Sesi login berakhir. Silakan login kembali.");
+        window.agridataAlert("Sesi login berakhir. Silakan login kembali.");
         window.location.replace("/login");
         return;
       }
@@ -1599,7 +1599,7 @@ function initCrudWilayah() {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-id");
         const item = cachedWilayah.find((w) => String(w.id) === String(id));
-        if (!await window.sibataConfirm(`Hapus wilayah "${item?.desa || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
+        if (!await window.agridataConfirm(`Hapus wilayah "${item?.desa || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
         const res = await deleteServerWilayah([id]);
         if (res.ok) {
           showCrudAlert(alertEl, `Wilayah "${item?.desa || id}" berhasil dihapus.`, false);
@@ -1609,7 +1609,7 @@ function initCrudWilayah() {
         } else {
           const errMsg = getCrudErrorMessage(res, "Gagal menghapus data wilayah.");
           showCrudAlert(alertEl, errMsg, true);
-          window.sibataAlert(`Gagal menghapus:\n\n${errMsg}`);
+          window.agridataAlert(`Gagal menghapus:\n\n${errMsg}`);
         }
       });
     });
@@ -1644,7 +1644,7 @@ function initCrudWilayah() {
         ? await putServerWilayah(payload)
         : await postServerWilayah(payload);
       if (res.httpStatus === 401 || res.status === 401) {
-        window.sibataAlert("Sesi login berakhir. Silakan login kembali.");
+        window.agridataAlert("Sesi login berakhir. Silakan login kembali.");
         window.location.replace("/login");
         return;
       }
@@ -1800,7 +1800,7 @@ function initCrudStatus() {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-id");
         const item = cachedStatus.find((s) => String(s.id) === String(id));
-        if (!await window.sibataConfirm(`Hapus status "${item?.kategori || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
+        if (!await window.agridataConfirm(`Hapus status "${item?.kategori || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
         const res = await deleteServerStatusLahan([id]);
         if (res.ok) {
           showCrudAlert(alertEl, `Status "${item?.kategori || id}" berhasil dihapus.`, false);
@@ -1810,7 +1810,7 @@ function initCrudStatus() {
         } else {
           const errMsg = getCrudErrorMessage(res, "Gagal menghapus data status lahan.");
           showCrudAlert(alertEl, errMsg, true);
-          window.sibataAlert(`Gagal menghapus:\n\n${errMsg}`);
+          window.agridataAlert(`Gagal menghapus:\n\n${errMsg}`);
         }
       });
     });
@@ -1837,7 +1837,7 @@ function initCrudStatus() {
         ? await putServerStatusLahan(payload)
         : await postServerStatusLahan(payload);
       if (res.httpStatus === 401 || res.status === 401) {
-        window.sibataAlert("Sesi login berakhir. Silakan login kembali.");
+        window.agridataAlert("Sesi login berakhir. Silakan login kembali.");
         window.location.replace("/login");
         return;
       }
@@ -1987,7 +1987,7 @@ function initCrudPengairan() {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-id");
         const item = cachedJenisPengairan.find((jp) => String(jp.id) === String(id));
-        if (!await window.sibataConfirm(`Hapus jenis pengairan "${item?.nama || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
+        if (!await window.agridataConfirm(`Hapus jenis pengairan "${item?.nama || id}"? Tindakan ini tidak dapat diurungkan.`)) return;
         const res = await deleteServerJenisPengairan([id]);
         if (res.ok) {
           showCrudAlert(alertEl, `Jenis pengairan "${item?.nama || id}" berhasil dihapus.`, false);
@@ -1997,7 +1997,7 @@ function initCrudPengairan() {
         } else {
           const errMsg = getCrudErrorMessage(res, "Gagal menghapus jenis pengairan.");
           showCrudAlert(alertEl, errMsg, true);
-          window.sibataAlert(`Gagal menghapus:\n\n${errMsg}`);
+          window.agridataAlert(`Gagal menghapus:\n\n${errMsg}`);
         }
       });
     });
@@ -2023,7 +2023,7 @@ function initCrudPengairan() {
         ? await putServerJenisPengairan(payload)
         : await postServerJenisPengairan(payload);
       if (res.httpStatus === 401 || res.status === 401) {
-        window.sibataAlert("Sesi login berakhir. Silakan login kembali.");
+        window.agridataAlert("Sesi login berakhir. Silakan login kembali.");
         window.location.replace("/login");
         return;
       }
@@ -2174,7 +2174,7 @@ function initExportJsonModal() {
     const isJoined = radioFormatJoined && radioFormatJoined.checked;
     const ext = isCsvSelected() ? "csv" : "json";
 
-    const prefix = "sibata_data_sawah";
+    const prefix = "agridata_data_sawah";
     const scopePart = isSelected ? "_terpilih" : "";
     const formatPart = isJoined ? "_lengkap" : "";
 
@@ -2347,14 +2347,14 @@ function initExportJsonModal() {
     btnConfirm.addEventListener("click", () => {
       const payload = getExportPayload();
       if (!payload || payload.length === 0) {
-        window.sibataAlert("Tidak ada data sawah untuk diekspor.");
+        window.agridataAlert("Tidak ada data sawah untuk diekspor.");
         return;
       }
 
       const useCsv = isCsvSelected();
       const ext = useCsv ? ".csv" : ".json";
       let filename = filenameInput ? filenameInput.value.trim() : "";
-      if (!filename) filename = `sibata_data_sawah${ext}`;
+      if (!filename) filename = `agridata_data_sawah${ext}`;
       if (!filename.toLowerCase().endsWith(ext)) {
         filename = filename.replace(/\.(json|csv)$/i, "") + ext;
       }
@@ -2373,7 +2373,7 @@ function initExportJsonModal() {
     btnCopy.addEventListener("click", async () => {
       const payload = getExportPayload();
       if (!payload || payload.length === 0) {
-        window.sibataAlert("Tidak ada data sawah untuk disalin.");
+        window.agridataAlert("Tidak ada data sawah untuk disalin.");
         return;
       }
 

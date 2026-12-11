@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SIBATA - SISTEM INFORMASI TATA LAHAN SAWAH JAWA BARAT
+   AGRIDATA - SISTEM INFORMASI TATA LAHAN SAWAH JAWA BARAT
    UNTUK LOKASI DATA CENTER AI
    Desain Sesuai Spesifikasi:
    - Hijau Utama (Forest Green): #1E4D36
@@ -3473,8 +3473,8 @@ nav a, nav li {
   }
 }
 
-/* Modal Konfirmasi & Notifikasi (Tema SIBATA) */
-.sibata-dialog-backdrop {
+/* Modal Konfirmasi & Notifikasi (Tema AGRIDATA) */
+.agridata-dialog-backdrop {
   z-index: 3000;
 }
 

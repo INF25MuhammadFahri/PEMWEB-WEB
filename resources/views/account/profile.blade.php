@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'SIBATA - Profil Akun Saya')
+@section('title', 'AGRIDATA - Profil Akun Saya')
 
 @push('styles')
   <link rel="stylesheet" href="{{ asset('css/user_account.css') }}">
