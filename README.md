@@ -76,3 +76,18 @@ Untuk menjalankan test suite (menggunakan konfigurasi SQLite in-memory di `phpun
 ```bash
 php artisan test
 ```
+
+---
+
+## Video Presentasi & Demonstrasi
+Tonton video presentasi tugas akhir Kelompok 8 (Kelas B) melalui tautan berikut:
+https://youtu.be/tSmeIsr9KOo
+
+---
+
+## Anggota Kelompok 8 (Kelas B - Informatika UNTIRTA)
+- Muhammad Fahri (3337250021)
+- Fauzan Al-Anshori (3337250066)
+- Muhamad Hafidz Pratama (3337250092)
+- Mohammad Fachri Amrullah (3337250096)
+- Muhammad Rafli Zidaie Rahmani (3337250156)
